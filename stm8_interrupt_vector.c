@@ -92,15 +92,15 @@ unsigned char halt_now = false;
 
 unsigned char touch_flag = false;
 @far @interrupt void PortB_Ext_IRQHandler (void){
-	if(!TOUCH_PIN){			// Touch Pin = Low
+	if(!TOUCH_PIN){			// Touch Pin = Low (Finger Exist)
 		touch_flag = true;
-		if(halt_now){
+		if(halt_now){			// Wake-up form halt
 			halt_now = false;
 			WWDG_CR = 0x80;		// WatchDog Enable (Reset STM8)
-			init_clock();			// initial Clock
-			init_gpio();			// initial GPIO
-			init_uart1();			// initial UART1
-			init_timer();			// initial timer
+			//init_clock();			// initial Clock
+			//init_gpio();			// initial GPIO
+			//init_uart1();			// initial UART1
+			//init_timer();			// initial timer
 		}
 	}
 	return;
@@ -121,6 +121,7 @@ unsigned char idle_flag = false;
 	return;
 }
 
+// !!! Timer4 not using in this project
 static unsigned int Tcount = 0;
 @far @interrupt void Timer4_Overflow (void){
 	// Interval: 1ms (16MHz)
@@ -137,36 +138,36 @@ extern void _stext();     /* startup routine */
 
 struct interrupt_vector const _vectab[] = {
 	{0x82, (interrupt_handler_t)_stext}, /* reset */
-	{0x82, NonHandledInterrupt}, /* trap  */
-	{0x82, NonHandledInterrupt}, /* irq0  */
-	{0x82, NonHandledInterrupt}, /* irq1  */
-	{0x82, NonHandledInterrupt}, /* irq2  */
-	{0x82, NonHandledInterrupt}, /* irq3  */
+	{0x82, NonHandledInterrupt},  /* TRAP  */
+	{0x82, NonHandledInterrupt},  /* irq0  */
+	{0x82, NonHandledInterrupt},  /* irq1  */
+	{0x82, NonHandledInterrupt},  /* irq2  */
+	{0x82, NonHandledInterrupt},  /* Port A external interrupts  */
 	{0x82, PortB_Ext_IRQHandler}, /* Port B external interrupts  */
-	{0x82, NonHandledInterrupt}, /* irq5  */
-	{0x82, NonHandledInterrupt}, /* irq6  */
-	{0x82, NonHandledInterrupt}, /* irq7  */
-	{0x82, NonHandledInterrupt}, /* irq8  */
-	{0x82, NonHandledInterrupt}, /* irq9  */
-	{0x82, NonHandledInterrupt}, /* irq10 */
-	{0x82, NonHandledInterrupt}, /* irq11 */
-	{0x82, NonHandledInterrupt}, /* irq12 */
+	{0x82, NonHandledInterrupt},  /* Port C external interrupts  */
+	{0x82, PortB_Ext_IRQHandler}, /* Port D external interrupts  */
+	{0x82, NonHandledInterrupt},  /* Port E external interrupts  */
+	{0x82, NonHandledInterrupt},  /* irq8  */
+	{0x82, NonHandledInterrupt},  /* irq9  */
+	{0x82, NonHandledInterrupt},  /* irq10 */
+	{0x82, NonHandledInterrupt},  /* irq11 */
+	{0x82, NonHandledInterrupt},  /* irq12 */
 	{0x82, Timer2_Overflow}, 			/* TIM2 update/overflow */
-	{0x82, NonHandledInterrupt}, /* irq14 */
-	{0x82, NonHandledInterrupt}, /* irq15 */
-	{0x82, NonHandledInterrupt}, /* irq16 */
-	{0x82, NonHandledInterrupt}, /* irq17 */
-	{0x82, UART1_Rx_IRQHandler}, /* Receive register DATA FULL */
-	{0x82, NonHandledInterrupt}, /* irq19 */
-	{0x82, NonHandledInterrupt}, /* irq20 */
-	{0x82, NonHandledInterrupt}, /* irq21 */
-	{0x82, NonHandledInterrupt}, /* irq22 */
+	{0x82, NonHandledInterrupt},  /* irq14 */
+	{0x82, NonHandledInterrupt},  /* irq15 */
+	{0x82, NonHandledInterrupt},  /* irq16 */
+	{0x82, NonHandledInterrupt},  /* irq17 */
+	{0x82, UART1_Rx_IRQHandler},  /* Receive register DATA FULL */
+	{0x82, NonHandledInterrupt},  /* irq19 */
+	{0x82, NonHandledInterrupt},  /* irq20 */
+	{0x82, NonHandledInterrupt},  /* irq21 */
+	{0x82, NonHandledInterrupt},  /* irq22 */
 	{0x82, Timer4_Overflow}, 			/* TIM4 update/overflow */
-	{0x82, NonHandledInterrupt}, /* irq24 */
-	{0x82, NonHandledInterrupt}, /* irq25 */
-	{0x82, NonHandledInterrupt}, /* irq26 */
-	{0x82, NonHandledInterrupt}, /* irq27 */
-	{0x82, NonHandledInterrupt}, /* irq28 */
-	{0x82, NonHandledInterrupt}, /* irq29 */
+	{0x82, NonHandledInterrupt},  /* irq24 */
+	{0x82, NonHandledInterrupt},  /* irq25 */
+	{0x82, NonHandledInterrupt},  /* irq26 */
+	{0x82, NonHandledInterrupt},  /* irq27 */
+	{0x82, NonHandledInterrupt},  /* irq28 */
+	{0x82, NonHandledInterrupt},  /* irq29 */
 	
 };

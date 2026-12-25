@@ -11,8 +11,9 @@ Unlock protection before a programming cycle=0
 Count=0
 ProgramEvenIfBlank=0
 [PROGRAM MEMORY]
-Count=1
-File0=D:\Workspaces\STM8\Finger\Release\uart.s19
+Count=2
+File0=D:\Workspaces\STM8\Finger\Debug\uart.s19
+File1=D:\Workspaces\STM8\Finger\Release\uart.s19
 ProgramEvenIfBlank=0
 [OPTION BYTE]
 Count=1

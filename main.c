@@ -8,20 +8,29 @@
 
 //#define DELAY_BASE 9998			// Debug
 #define DELAY_BASE 17500			// Release
+#define DELAY_BASE_100US 437			// Release (~17500/40)
 
 #define MASTER_INDEX 0x00
 #define FINGER_LIMIT 0x6A0		// approx. 1700
 
-#define TIMES_TIMEOUT  350
-#define TIMES_RESEND 	 2
-#define TIMES_GETIMAGE 3
+#define TIMES_TIMEOUT   400
+#define TIMES_RESEND 	  2
+#define TIMES_GETIMAGE  3
 #define TIMES_GET_COUNT 3
-#define TIMES_MERGE 	 12
+#define TIMES_MERGE 	  15
+
+#define TIME_RELAY_ON 20		// [10ms]
+
+// continue error will enable beep alart   
+#define ERROR_LIMIT		20
 
 #define SUCCESS 			0x00
 #define ERROR_PACK 		0x01
 
-const uint HALT_DELAY = (uint)(976.5*4);
+//const uint HALT_DELAY = (uint)(976.5*3);	// 976.5 = ~ 1 sec.
+const uint HALT_DELAY_NORMAL = (uint)(976.5*2);	// 976.5 = ~ 1 sec.
+const uint HALT_DELAY_LONG = (uint)(976.5*5);	// 976.5 = ~ 1 sec.
+
 
 // ---------- initial function ----------
 void init_clock(void);
@@ -34,7 +43,7 @@ void reset_rxBuffer(void);
 // ---------- Actions Function ----------
 bool getImage(void);
 bool genChar(uchar bufferIndex);
-int  serachChar(uchar bufferIndex);
+int  searchChar(uchar bufferIndex);
 int  getCharCount(void);
 bool matchChar(void);
 bool mergeChar(void);
@@ -43,7 +52,7 @@ bool storeChar(uchar bufferIndex, uint targetIndex);
 // ---------- Send Command Function ----------
 void sendCmd_GetImage(void);
 void sendCmd_GenChar(uchar bufferIndex);
-void sendCmd_SerachChar(uchar bufferIndex);
+void sendCmd_SearchChar(uchar bufferIndex);
 void sendCmd_GetCharCount(void);
 void sendCmd_MatchChar(void);
 void sendCmd_MergeChar(void);
@@ -58,12 +67,16 @@ uchar scanRxBuffer(void);
 uint calcSum(uchar *data, uchar dataLen);
 void memcpy(uchar *src, uchar *dest, uchar len);
 void errorHandle(uchar beepTimes);
-void beep(uchar count_100ms);
+void beep(uchar count_10ms);
+void emergency_alert(void);
 void LedBlink_Blue(void);
 void LedBlink_Green(void);
+void change_led(uchar led);
+void change_halt_time(uint HALT_TIME);
 
 // ---------- Delay Function ----------
 /// Debug/Release Have different loop Times
+void delay250us(void);
 void delay10ms(void);
 void delay100ms(unsigned char cnt);
 
@@ -72,7 +85,7 @@ void sendByte(char ch);
 void sendBytes(char *ch, uint len);
 
 
-// UART
+// UART Receiver Buffer
 unsigned char rxBuf[RX_INDEX_COUNT][RX_CMD_LEN];	// Data Buffer
 unsigned char rxLen[RX_INDEX_COUNT];		// Data Length
 unsigned char rxFlag[RX_INDEX_COUNT];		// Data exist or not
@@ -89,15 +102,14 @@ extern unsigned char idle_flag;
 /****************** ===== Main =====  *********************/
 main()
 {
-	
+	uchar i = 0;
+	uchar j = 0;
 	uint cnt = 0;
 	uchar tarBuf = 1;
-	int sreachIndex = 0;
+	uchar errorCount = 0;
+	int searchIndex = 0;
 	int fingerCount = 0;
-	bool firstTime = true;
-	
-	
-	
+	bool firstTime = true;	
 	//setbit(CLK_PCKENR1, 5);
 	
 	//ADC_CSR = 0x00;
@@ -109,10 +121,22 @@ main()
 	init_timer();			// initial timer
 	init_buffer();		// initial Buffer
 	
-	delay100ms(3);		// Waiting for Finger Module Start-up
+	delay100ms(2);		// Waiting for Finger Module Start-up
 	_asm("rim\n");		// Enable Global Interrupt
 	
+	if(!TOUCH_PIN){		// Finger exist
+		touch_flag = true;
+	}
+	
 	while (1){
+		
+		change_halt_time(HALT_DELAY_NORMAL);
+		
+		// check if error times too much then start alart
+		if(errorCount > ERROR_LIMIT){
+			emergency_alert();
+		}
+		
 		
 		LED_GREEN_ON;
 		idle_flag = false;		// working now, not idle
@@ -120,38 +144,53 @@ main()
 		//_asm("wfi\n");				// Waiting for interrupt
 		//_asm("wfe\n");				// Waiting for event
 		//while(!touch_flag);		// Waiting Touch
+		
 		while(!touch_flag){ _asm("wfi\n"); }
+		
 		idle_flag = false;		// working now, not idle
-			
+		
 		if(!getImage()){
 			errorHandle(1);
+			errorCount++;
 			continue;
 		}
 		LedBlink_Green();
 		
 		if(!genChar(1)){
 			errorHandle(2);
+			errorCount++;
 			continue;
 		}
 		LedBlink_Green();
 		
-		sreachIndex = serachChar(1);
-		if(sreachIndex < 0){
+		searchIndex = searchChar(1);
+		if(searchIndex < 0){
 			errorHandle(3);
+			errorCount++;
 			continue;
 		}
 		LedBlink_Green();
 		
-		// TODO : Open Door Here
+		// Open Relay
 		LED_GREEN_ON;
-		beep(12);
-		touch_flag = 0;
+		RELAY_ON;
+		beep(TIME_RELAY_ON);
+		RELAY_OFF;
+		beep(80-TIME_RELAY_ON);
 		
-		if(sreachIndex != MASTER_INDEX)
-			continue;		// Normal Finger, only open door
+		touch_flag = false;		// reset touch flag
+		errorCount = 0;				// reset error count
+		
+		
+		
+		
+		if(searchIndex != MASTER_INDEX)
+			continue;		// Normal Finger, open relay only
 
 
 		// ----------- Master Finger Below ----------
+		change_halt_time(HALT_DELAY_LONG);
+		
 		LED_GREEN_OFF;
 		LED_BLUE_ON;		delay100ms(1);		LED_BLUE_OFF;
 		
@@ -168,10 +207,6 @@ main()
 			
 			LED_BLUE_ON;
 			idle_flag = false;			// working now, not idle
-			
-			//_asm("wfi\n");				// Waiting for interrupt
-			//_asm("wfe\n");				// Waiting for event
-			//while(!touch_flag);		// Waiting Touch
 			while(!touch_flag){ _asm("wfi\n"); }
 			idle_flag = false;			// working now, not idle
 			
@@ -204,22 +239,22 @@ main()
 					continue;
 				}
 			}
-			
-			beep(1);
+			cnt++;
+			beep(10);
 			tarBuf = 2;
 			firstTime = false;
-			touch_flag = 0;
-			cnt++;
+			touch_flag = false;
 		}
 		
-		if(!firstTime){
+		if(!firstTime && cnt >= TIMES_MERGE){
 			if(!storeChar(1, fingerCount)){
 				errorHandle(5);
 			}
 			
-			LED_BLUE_ON;		beep(15);		LED_BLUE_OFF;
-			touch_flag = 0;
+			LED_BLUE_ON;		beep(150);		LED_BLUE_OFF;
+			touch_flag = false;
 		}
+		LED_BLUE_OFF;
 	}
 }
 
@@ -253,47 +288,76 @@ void init_gpio(){
 	PC_ODR = 0;				//
 	PD_ODR = 0;				//
 	
-	// PB4 Input  (Touch Pin)
-	clrbit(PB_DDR, 5);	// set PB4 as input
-	setbit(PB_CR1, 5);	// intput with pull-up
+	// PD1 Output (MCU Self Power Control) (Brown)
+	setbit(PD_DDR, 1);	// set PD1 as output
+	setbit(PD_CR1, 1);	// Set push-pull output
+	clrbit(PD_CR2, 1);	// Output speed up to 2 MHz (Low-Speed)
+	MCU_POWER_LOCK;	
+	
+	// PD2 Output (Finger Module Power Control) (White)
+	setbit(PD_DDR, 2);	// set PD2 as output
+	setbit(PD_CR1, 2);	// Set push-pull output
+	clrbit(PD_CR2, 2);	// Output speed up to 2 MHz (Low-Speed)
+	FINGER_POWER_ON;
+	
+	// PB5 Input  (Touch Pin + Test LED) (Green)
+	clrbit(PB_DDR, 5);	// set PB5 as input
+	clrbit(PB_CR1, 5);	// input with floating
+	//setbit(PB_CR1, 5);	// input with pull-up
 	//clrbit(PB_CR2, 5);	// External interrupt disable
 	setbit(PB_CR2, 5);	// External interrupt enable
-	EXTI_CR1 = 0b00001000;		// Port B external interrupt Falling edge only
-	// EXTI_CR2;
-	/*
+	EXTI_CR1 |= 0b00001000;		// Port B external interrupt Falling edge only
+	
+	// PD4 Input  (Touch Pin)
+	//clrbit(PD_DDR, 4);	// set PD4 as input
+	//clrbit(PD_CR1, 4);	// input with floating
+	//setbit(PD_CR2, 4);	// External interrupt enable
+	//EXTI_CR1 |= 0b10000000;		// Port D external interrupt Falling edge only
+	
+	
+/*
 	// PB5 Output (Test LED)
 	setbit(PB_DDR, 5);	// set PB5 as output
 	setbit(PB_CR1, 5);	// Set push-pull output
+	clrbit(PB_CR1, 5);	// Set Open drain output
 	clrbit(PB_CR2, 5);	// Output speed up to 2 MHz (Low-Speed)
+	setbit(PB_CR2, 5);	// Output speed up to 10 MHz (High-Speed)
 	setbit(PB_ODR, 5);	// PB5 Set High
-	*/
-	// PC3 Output (Beep)
-	setbit(PC_DDR, 3);	// set PC3 as output
-	setbit(PC_CR1, 3);	// Set push-pull output
-	setbit(PC_CR2, 3);	// Output speed up to 10 MHz (High-Speed)
-	setbit(PC_ODR, 3);	// PC3 Set High
+*/
 	
-	// PC5 Output (LED Red)
+	// PC3 Output (Relay Pin)
+	setbit(PC_DDR, 3);	// Set PC4 as output
+	setbit(PC_CR1, 3);	// Set push-pull output
+	clrbit(PC_CR2, 3);	// Output speed up to 2 MHz (Low-Speed)
+	RELAY_OFF;
+	
+	// PC4 Output (Beep)
+	setbit(PC_DDR, 4);	// set PC4 as output
+	setbit(PC_CR1, 4);	// Set push-pull output
+	clrbit(PC_CR2, 4);	// Output speed up to 2 MHz (Low-Speed)
+	BEEP_OFF;
+	
+	// PC5 Output (LED Red) (Red)
 	setbit(PC_DDR, 5);	// set PC5 as output
 	setbit(PC_CR1, 5);	// Set push-pull output
 	clrbit(PC_CR2, 5);	// Output speed up to 2 MHz (Low-Speed)
-	setbit(PC_ODR, 5);	// PC5 Set High
+	LED_RED_OFF;
 	
-	// PC6 Output (LED Green)
+	// PC6 Output (LED Green) (Green)
 	setbit(PC_DDR, 6);	// set PC6 as output
 	setbit(PC_CR1, 6);	// Set push-pull output
 	clrbit(PC_CR2, 6);	// Output speed up to 2 MHz (Low-Speed)
-	setbit(PC_ODR, 6);	// PC6 Set High
+	LED_GREEN_OFF;
 	
-	// PC7 Output (LED Blue)
+	// PC7 Output (LED Blue) (Blue)
 	setbit(PC_DDR, 7);	// set PC7 as output
 	setbit(PC_CR1, 7);	// Set push-pull output
 	clrbit(PC_CR2, 7);	// Output speed up to 2 MHz (Low-Speed)
-	setbit(PC_ODR, 7);	// PC7 Set High
+	LED_BLUE_OFF;
 	
 }
 void init_uart1(){
-	// PD5 as UART1_Tx,   PD6 as UART1_Rx
+	// PD5 as UART1_Tx(White) ,   PD6 as UART1_Rx(Yellow)
   //CLK_PCKENR1 |= 0x04;	  // Enable USART1 Clock
 	setbit(CLK_PCKENR1, 3);		// Enable USART1 Clock
   
@@ -304,7 +368,7 @@ void init_uart1(){
 	// Clock: 16MHz
   // e.g.baud:115200, 16000000/115200=139=0x008B
   // Hex:0x008B¡ABBR1=08,BBR2=0B
-	// Must set BRR2 first!!
+	// MUST SET BRR2 FIRST!!
   
 	//UART1_BRR2=0x03;		UART1_BRR1=0x68;		// 16MHz/9600   = 0x0683
 	//UART1_BRR2=0x01;		UART1_BRR1=0x34;		// 16MHz/19200  = 0x0341
@@ -321,8 +385,9 @@ void init_timer(){
 	setbit(CLK_PCKENR1, 5);	// Enable Timer2 Clock
 	
 	TIM2_PSCR = 0x0E;				// Prescaler: 16384
-	TIM2_ARRH = (uchar)(HALT_DELAY >> 8);	// AutoReload Value (MSB)
-	TIM2_ARRL = (uchar)(HALT_DELAY);		// AutoReload Value (LSB)
+	//TIM2_ARRH = (uchar)(HALT_DELAY >> 8);	// AutoReload Value (MSB)
+	//TIM2_ARRL = (uchar)(HALT_DELAY);		  // AutoReload Value (LSB)
+	change_halt_time(HALT_DELAY_NORMAL);
 	clrbit(TIM2_SR1, 0);		// Clear Trigger&Update Flag
 	setbit(TIM2_IER, 0);		// Enable Interrupt	
 	setbit(TIM2_CR1, 0);		// Enable Timer2
@@ -360,14 +425,11 @@ void reset_rxBuffer(){
 		rxLen[i] = 0;
 		rxFlag[i] = 0;
 	}
-	/*
-	for(i=0 ; i<RX_CMD_LEN ; i++){
-		txData[i] = 0;
-		rxData[i] = 0;
-	}
-	*/
 }
 void deinit_all(){
+	FINGER_POWER_OFF;
+	MCU_POWER_UNLOCK;
+	RELAY_OFF;
 	LED_RED_OFF;
 	LED_GREEN_OFF;
 	LED_BLUE_OFF;
@@ -404,9 +466,14 @@ bool getImage(){
 	if(TOUCH_PIN)
 		return false;
 	
-	delay100ms(2);
+	delay100ms(1);
+	delay10ms();
+	delay10ms();
+	delay10ms();
+	delay10ms();
+	
 	while(cnt < TIMES_GETIMAGE){
-		if(TOUCH_PIN)
+		if(TOUCH_PIN)		// touch pin not active
 			return false;
 			
 		cnt++;
@@ -414,13 +481,15 @@ bool getImage(){
 		
 		if(recvRxData(20) > 0){		// Timeout 200ms
 			if(rxData[9] == SUCCESS){
-				return true;
+				return true;  // Module Get Image Success
+			}else{
+				return false; // Get Image Failed
 			}
 		}
 		
 	}
-	// TODO : Timeout Handle Here
-	LED_RED_ON;		beep(6);
+	// Timeout with a long beep
+	LED_RED_ON;		beep(60);
 	
 	return false;
 }
@@ -437,21 +506,21 @@ bool genChar(uchar bufIdx){
 			}else if(rxData[9] == ERROR_PACK){
 				continue;	// if package error then send again
 			}else{		
-				break;
+				return false; // Generate Character Failed
 			}
 			
 		}
 	}
-	// TODO : Timeout Handle Here
-	LED_RED_ON;		beep(6);
+	// Timeout with a long beep
+	LED_RED_ON;		beep(60);
 		
 	return false;
 }
-int serachChar(uchar bufIdx){
+int searchChar(uchar bufIdx){
 	unsigned char cnt = 0;
 	while(cnt < TIMES_RESEND){
 		cnt++;
-		sendCmd_SerachChar(bufIdx);
+		sendCmd_SearchChar(bufIdx);
 		
 		if(recvRxData(TIMES_TIMEOUT) > 0){
 			
@@ -460,14 +529,14 @@ int serachChar(uchar bufIdx){
 			}else if(rxData[9] == ERROR_PACK){
 				continue;	// if package error then send again
 			}else{		
-				break;
+				return -1;	// search character failed
 			}
 			
 		}
 		
 	}
-	// TODO : Timeout Handle Here
-	LED_RED_ON;		beep(6);
+	// Timeout with a long beep
+	LED_RED_ON;		beep(60);
 	
 	return -1;
 	
@@ -481,11 +550,13 @@ int getCharCount(){
 		if(recvRxData(10) > 0){
 			if(rxData[9] == SUCCESS){
 				return ((rxData[10] << 8) + rxData[11]);
+			}else{
+				return -1; // failed in get character count
 			}
 		}
 	}
-	// TODO : Timeout Handle Here
-	LED_RED_ON;		beep(6);
+	// Timeout with a long beep
+	LED_RED_ON;		beep(60);
 	
 	return -1;
 }
@@ -502,13 +573,13 @@ bool matchChar(){
 			}else if(rxData[9] == ERROR_PACK){
 				continue;	// if package error then send again
 			}else{		
-				break;
+				return false;
 			}
 			
 		}
 	}
-	// TODO : Timeout Handle Here
-	LED_RED_ON;		beep(6);
+	// Timeout with a long beep
+	LED_RED_ON;		beep(60);
 	
 	return false;
 }
@@ -525,13 +596,13 @@ bool mergeChar(){
 			}else if(rxData[9] == ERROR_PACK){
 				continue;	// if package error then send again
 			}else{		
-				break;
+				return false;
 			}
 			
 		}
 	}
-	// TODO : Timeout Handle Here
-	LED_RED_ON;		beep(6);
+	// Timeout with a long beep
+	LED_RED_ON;		beep(60);
 	
 	return false;
 	
@@ -549,13 +620,13 @@ bool storeChar(uchar bufIdx, uint tarIdx){
 			}else if(rxData[9] == ERROR_PACK){
 				continue;	// if package error then send again
 			}else{		
-				break;
+				return false;
 			}
 			
 		}
 	}
-	// TODO : Timeout Handle Here
-	LED_RED_ON;		beep(6);
+	// Timeout with a long beep
+	LED_RED_ON;		beep(60);
 	
 	return false;
 }
@@ -589,7 +660,7 @@ void sendCmd_GenChar(uchar bufIdx){
 	txData[txLen-1] = 0x07 + bufIdx;	// Sum2 (LSB)
 	sendBytes(txData, txLen);
 }
-void sendCmd_SerachChar(uchar bufIdx){
+void sendCmd_SearchChar(uchar bufIdx){
 	// EF 01 FF FF FF FF 01 00 08 04 01 00 00 06 A0 00 B4
 	uint sum = 0;
 	uchar txLen = 17;
@@ -599,7 +670,7 @@ void sendCmd_SerachChar(uchar bufIdx){
 	
 	txData[7]  = 0x00;			// Length1 (MSB) 
 	txData[8]  = txLen-9;		// Length2 (LSB) (Count of Data to Sum)
-	txData[9]  = 0x04;			// Command Code (04:Serach Characteristic)
+	txData[9]  = 0x04;			// Command Code (04:Search Characteristic)
 	txData[10] = bufIdx;		// Destination index of buffer
 	txData[11] = 0x00;		// Start Index (MSB)
 	txData[12] = 0x00;		// Start Index (LSB)
@@ -725,32 +796,122 @@ void errorHandle(uchar beepTimes){
 	LED_BLUE_OFF;
 	LED_GREEN_OFF;
 	LED_RED_ON;
-	while(beepTimes--)
-		beep(2);
+	while(beepTimes--){
+		beep(20);
+	}
 	LED_RED_OFF;
 	reset_rxBuffer();
-	touch_flag = 0;
+	touch_flag = false;
 }
-void beep(uchar cnt){
+
+/*void beep_100ms(uchar time){
+	// ACTIVE_BUZZER
 	BEEP_ON;		// Beep (PC3) Set Low
-	delay100ms(cnt);
+	delay100ms(time);
 	BEEP_OFF;		// Beep (PC3) Set High
 	delay10ms();
 	delay10ms();
 	delay10ms();
 }
+*/
+void beep(uchar time_10ms){
+	uchar i = 0;
+	uchar j = 0;
+	
+#if defined(PASSIVE_BUZZER)
+	// Passive Beep	
+	for (i=0 ; i<time_10ms ; i++){		
+		for (j=0 ; j<10 ; j++){	// ~10ms.
+			BEEP_ON;			delay250us();
+			BEEP_OFF;			delay250us();
+			BEEP_ON;			delay250us();
+			BEEP_OFF;			delay250us();
+		}
+	}
+	
+#elif defined(ACTIVE_BUZZER)
+	// Active Beep
+	
+	BEEP_ON;		// Beep (PC3) Set Low
+	for (j=0 ; j<time_10ms ; j++){	// ~10ms.
+		delay10ms();
+	}
+	BEEP_OFF;		// Beep (PC3) Set High
+	
+#else
+	return;
+#endif
+	
+	delay10ms();
+	delay10ms();
+	delay10ms();
+	
+}
+void emergency_alert(void){
+	uchar i = 0;
+	uchar j = 0;
+	
+	LED_BLUE_OFF;
+	LED_GREEN_OFF;
+	LED_RED_ON;
+	idle_flag = false;		// working now, not idle
+	
+	for (i=0;i<30;i++){		// 30*3sec = 90 sec.
+		for (j=0;j<17;j++){	// 170ms*17 ~= 3 sec. (j<17)
+			
+			beep(6);
+			BEEP_OFF;
+			
+			delay10ms();
+			delay100ms(1);
+					
+			idle_flag = false;		// working now, not idle
+		}
+	}
+		LED_RED_OFF;
+		//errorCount = 0;
+}
+
+
 void LedBlink_Green(){
 	LED_GREEN_REV;
-	delay10ms();	delay10ms();
+	delay10ms();
+	delay10ms();
 	LED_GREEN_REV;
 }
 void LedBlink_Blue(){
 	LED_BLUE_REV;
-	delay10ms();	delay10ms();
+	delay10ms();
+	delay10ms();
 	LED_BLUE_REV;
 }
+void change_led(uchar led){
+	CLEAR_LED;
+	switch(led){
+		case LED_GREEN:		LED_GREEN_ON;		break;
+		case LED_BLUE:		LED_BLUE_ON;		break;
+		case LED_RED:			LED_RED_ON;			break;
+	}
+}
+void change_halt_time(uint halt_time){
+	TIM2_ARRH = (uchar)(halt_time >> 8);	// AutoReload Value (MSB)
+	TIM2_ARRL = (uchar)(halt_time);		  	// AutoReload Value (LSB)
+}
 
-
+void delay250us(){
+	unsigned int i = 0;
+	_asm("nop");
+	_asm("nop");
+	_asm("nop");
+	_asm("nop");
+	_asm("nop");
+	for(i=0 ; i<DELAY_BASE_100US ; i++){
+		_asm("nop");
+		_asm("nop");
+		_asm("nop");
+		_asm("nop");
+	}
+}
 void delay10ms(){
 	unsigned int i = 0;
 	_asm("nop");

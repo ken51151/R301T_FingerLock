@@ -16,7 +16,15 @@ PC3 採高電位觸發，初始化先預載低電位再啟用推挽輸出。待�
 - 腳本使用專案內的 SDCC 編譯並連結 `main.c`、`func.c`、`power.c` 和 `tim.c`。新版腳位定義在 [pinDefine.h](pinDefine.h)。
 - [tim.c](tim.c) 的 `tim4_init()` 在啟動時呼叫一次，依預設 2 MHz 主時鐘配置 1 ms 週期。`delay_ms()` 使用輪詢，結束後關閉 TIM4 及其時鐘。
 - 目前韌體用於待機電流測試。上電或重置後，PB5 TestLED 亮 5 秒，接著關閉 TIM4、熄燈並進入 HALT。尚未設定觸摸或定時喚醒，按 Reset 可重測。
-- 腳本不會自動燒錄，後續請使用 STVP 手動載入 `build\main.hex` 燒錄。
+- `build.bat` 僅編譯，輸出 `build\main.hex`。
+
+### 燒錄韌體
+
+若要直接燒錄並驗證現有的 `build\main.hex`，執行 `.\flash.bat`。這個指令不會重新編譯，請先確認 HEX 是要燒錄的版本。執行 `.\flash.bat --dry-run` 可只預覽指令。
+
+接好 ST-LINK 的 SWIM、NRST、GND 和目標電壓參考後，在專案根目錄執行 `.\build_flash.bat`。編譯成功後，腳本會呼叫 STVP 寫入 STM8S103F2 的程式記憶體並驗證。若只想編譯並預覽燒錄指令，請執行 `.\build_flash.bat --dry-run`。
+
+燒錄需要安裝 STVP。若安裝位置不同，請將環境變數 `STVP_CMD` 設為 `STVP_CmdLine.exe` 的完整路徑。
 
 ## 新版重點摘要
 

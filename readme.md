@@ -1,8 +1,18 @@
 # FingerLock｜STM8S103F2P6 指紋鎖
 
-`stm8_v2` 分支記錄 STM8 搭配 R301T 的低功耗重構方案。觸摸喚醒 MCU 後才開啟指紋主電源，辨識成功後短暫閉合電話開門迴路的 COM、NO 乾接點。
+- `stm8_v2` 分支記錄 STM8 搭配 R301T 的低功耗重構方案。觸摸喚醒 MCU 後才開啟指紋主電源，辨識成功後短暫閉合電話開門迴路的 COM、NO 乾接點。
+- **草案階段，整機尚未驗證。** 原始程式與 `data/` 舊圖仍對應舊硬體。新版更換了觸摸腳位，指紋電源控制極性也已反轉，請勿直接使用舊韌體測試新接線。
+- 本專案使用SDCC進行編譯開發，已將相關函示庫引入，可進行單機編譯。
 
-**草案階段，整機尚未驗證。** 原始程式與 `data/` 舊圖仍對應舊硬體。新版更換了觸摸腳位，指紋電源控制極性也已反轉，請勿直接使用舊韌體測試新接線。
+## 開發流程
+
+```powershell
+# build project (main.c)
+.\build.bat
+```
+
+- 腳本使用專案內的 SDCC 編譯 `main.c`。
+- 腳本不會自動燒錄，後續請使用 STVP 手動載入 `build\main.hex` 燒錄。
 
 ## 新版重點摘要
 
@@ -35,6 +45,12 @@
 **RGB** 三色共陽極經 R5（1 kΩ）接 +5 V。每次只拉低一個色腳，全部拉高即熄燈。
 
 **右側 SWIM 接頭** 由上至下為 3V3、SWIM（PD1）、GND、NRST。改板後標示 3V3 的腳位為 5 V，請勿由燒錄器回供電。
+
+## STM8 裝置標頭檔
+
+本專案使用 Georg Icking-Konert（gicking）開發的 [STM8_headers](https://github.com/gicking/STM8_headers)。[STM8S103F2.h](Drivers/STM8S103/Inc/STM8S103F2.h) 直接取自[上游版本 4573fe5](https://github.com/gicking/STM8_headers/blob/4573fe5c973e6bad32e57c435a5f69c9696d890b/include/STM8S103F2.h)，未修改原檔，隨附 [MIT 授權](Drivers/STM8S103/Inc/LICENSE)。
+
+裝置標頭提供周邊暫存器定義，例如 `sfr_PORTB.ODR.byte`。本專案另以 [stm8s103_bits.h](Drivers/STM8S103/Inc/stm8s103_bits.h) 定義腳位遮罩和分頻常數。兩份標頭都已納入專案。
 
 ## 電路與改板資料
 

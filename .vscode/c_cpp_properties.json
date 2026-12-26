@@ -1,0 +1,19 @@
+{
+  "version": 4,
+  "configurations": [
+    {
+      "name": "STM8",
+      "compilerPath": "",
+      "includePath": [
+        "${workspaceFolder}",
+        "${workspaceFolder}/Drivers/STM8S103/Inc",
+        "${workspaceFolder}/Tools/SDCC/include"
+      ],
+      "defines": [
+        "__SDCC_stm8", "__SDCC=4_6_0",
+        "__SDCC_VERSION_MAJOR=4", "__SDCC_VERSION_MINOR=6", "__SDCC_VERSION_PATCH=0"
+      ],
+      "cStandard": "c11"
+    }
+  ]
+}

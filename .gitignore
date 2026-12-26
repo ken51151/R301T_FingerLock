@@ -1,2 +1,11 @@
 Debug/*
 Release/*
+/build/
+/main.asm
+/main.ihx
+/main.lk
+/main.lst
+/main.map
+/main.rel
+/main.rst
+/main.sym

@@ -1,8 +1,55 @@
-# R301T FingerLock
+# FingerLock｜STM8S103F2P6 指紋鎖
 
-using STM8 with R301T Finger module to control relay let door unlocked
+`stm8_v2` 分支記錄 STM8 搭配 R301T 的低功耗重構方案。觸摸喚醒 MCU 後才開啟指紋主電源，辨識成功後短暫閉合電話開門迴路的 COM、NO 乾接點。
 
-## 舊版架構摘要
+**草案階段，整機尚未驗證。** 原始程式與 `data/` 舊圖仍對應舊硬體。新版更換了觸摸腳位，指紋電源控制極性也已反轉，請勿直接使用舊韌體測試新接線。
+
+## 新版重點摘要
+
+- **供電與待機**　單顆可更換的 18650 經 TP5410 常駐升壓至 5 V，取消 MCU 自斷電，改用 HALT 等待觸摸。PD1 留給 SWIM。
+- **開發板改裝**　拆除 AMS1117-3.3 並核對電源走線、隔離 USB 和燒錄器供電後，才由原 3V3 排針供電給 MCU。未改板前禁止將 5 V 接到 3V3。
+- **指紋模組**　沿用 R301T。TOUCH 電源串聯 1N4148，訊號由 PB5 改接 PD4。PD2 拉低使 S8550 導通，供應指紋主電源。PD5、PD6 保留給 UART1。
+- **RGB 狀態燈**　+5 V 經共用的 R5（1 kΩ）接 RGB 共陽極。紅、綠、藍陰極分別直接 PC5、PC6、PC7。每次只亮一色，切換前先將三腳拉高熄燈，再拉低目標腳。待機時三腳全高。改板時只斷開板載 PWR、TEST 燈。
+- **繼電器與蜂鳴器**　預計沿用黑色三針繼電器模組，PC3 控制 S 端，觸發條件待實測。初期不裝蜂鳴器，PC4 預留給被動壓電片。開門時間需獨立於提示音控制。
+- **待機耗電**　電池端 4.0 V 時，升壓板空載約 13 µA。整機待機目標為 100～200 µA，仍需接上開發板、TOUCH 和繼電器模組後量測。
+
+## 新版腳位對照表
+
+對照[腳位配置圖](docs/hardware/stm8/FingerLock_STM8_Pinout.png)，從元件面看，**USB 朝左、SWIM 朝右**。上排 J6、下排 J5 都從左往右數，每列對應同一位置的上下兩孔。從焊接面看時左右相反。
+
+**未改板前禁止將 5 V 接到 J5-9。** 下表的供電接法只適用於已拆除 AMS1117、確認 J5-9 與 MCU VDD 導通，且已隔離 USB 與燒錄器供電的開發板。
+
+| 孔位 | 上排 J6 | 用途與接線                   | 下排 J5 | 用途與接線                         |
+|:---:|:-------:|-----------------------------|:-------:|-----------------------------------|
+|  1  |   PD3   | ADC AIN4                    |   PD4   | Fp Pin5(TOUCH), falling triggered |
+|  2  |   PD2   | FpPower Control, low active |   PD5   | UART1 TX → R301T Pin4 RXD         |
+|  3  |   PD1   | - (SWIM)                    |   PD6   | UART1 RX, ← R301T Pin3 TXD        |
+|  4  |   PC7   | LED Blue                    |   NRST  | - (MCU Reset)                     |
+|  5  |   PC6   | LED Green                   |   PA1   | -                                 |
+|  6  |   PC5   | LED Red                     |   PA2   | -                                 |
+|  7  |   PC4   | Buzzer                      |   GND   | Ground                            |
+|  8  |   PC3   | Realy(Door), high active    |   5V    | x (原板 5 V 輸入，改板後留空)       |
+|  9  |   PB4   | -                           |   3V3   | **僅改板後**接 TP5410 OUT+（5 V）  |
+| 10  |   PB5   | board LED                   |   PA3   | -                                 |
+
+**RGB** 三色共陽極經 R5（1 kΩ）接 +5 V。每次只拉低一個色腳，全部拉高即熄燈。
+
+**右側 SWIM 接頭** 由上至下為 3V3、SWIM（PD1）、GND、NRST。改板後標示 3V3 的腳位為 5 V，請勿由燒錄器回供電。
+
+## 電路與改板資料
+
+- [重構草案、原韌體差異與量測紀錄](docs/hardware/stm8/README.md)
+- [洞洞板電路圖](docs/hardware/stm8/FingerLock_STM8_Circuit.png)
+- [開發板腳位配置與改裝圖](docs/hardware/stm8/FingerLock_STM8_Pinout.png)
+
+## STM8S-Blue 開發板參考
+
+[CIRCUITSTATE 的開發板介紹與腳位說明](https://www.circuitstate.com/pinouts/stm8s-blue-generic-stm8s103f3p6-development-board-pinout-diagram-and-pin-reference/) 使用 **STM8S103F3P6**，本專案的韌體目標為 **STM8S103F2P6**。下列圖面依作者手上的原板繪製，改板前請先核對實板絲印與走線。
+
+- [原板腳位圖 R0.1（PDF）](https://www.circuitstate.com/wp-content/uploads/2023/10/STM8S-Blue-Generic-STM8S103F3P6-Microcontroller-Board-Pinout-Diagram-R0.1-CIRCUITSTATE-Electronics-1.pdf)　從元件面看，USB 朝左、SWIM 接頭朝右。PD1 用於 SWIM，PD5、PD6 分別為 UART1 TX、RX。
+- [原板電路圖 R0.1（PDF）](https://www.circuitstate.com/wp-content/uploads/2023/10/STM8S-Blue-STM8S103F3P6-Generic-Development-Board-Schematic-Diagram-R0.1-CIRCUITSTATE-Electronics-1.pdf)　原板由 AMS1117-3.3 將 USB 的 5 V 降至 3.3 V，供應 MCU 與電源指示燈。測試燈接 PB5。改裝後的供電與接線請看上方的專案改裝圖。
+
+## 舊版架構摘要 (僅參考)
 
 舊版採用觸摸上電、MCU 自保持與自斷電設計。接線可參考[舊版電路圖](data/Finger_circuit.png)，控制流程以 [原始韌體](main.c) 為準。
 

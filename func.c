@@ -22,9 +22,7 @@ void gpio_init(void)
     DOOR_RELAY_PORT.DDR.byte |= DOOR_RELAY_PIN;
     DOOR_RELAY_PORT.CR1.byte |= DOOR_RELAY_PIN;
 
-    TEST_LED_PORT.ODR.byte |= TEST_LED_PIN;
-    TEST_LED_PORT.CR1.byte &= ~TEST_LED_PIN;
-    TEST_LED_PORT.DDR.byte |= TEST_LED_PIN;
+    input_floating(&UNUSED_PB5_PORT, UNUSED_PB5_PIN);
     output_high(&LED_RED_PORT, LED_RED_PIN);
     output_high(&LED_GREEN_PORT, LED_GREEN_PIN);
     output_high(&LED_BLUE_PORT, LED_BLUE_PIN);
@@ -42,6 +40,33 @@ void gpio_init(void)
     input_floating(&ADC_AIN4_PORT, ADC_AIN4_PIN);
 }
 
+// Bare-board current test only. Keep PD1/SWIM and PB5 untouched.
+void gpio_halt_test_init(void)
+{
+    // PA1 becomes a pulled-up input in HALT. Drive unused PA2/PA3 low.
+    sfr_PORTA.CR1.byte |= GPIO_PIN_1;
+    sfr_PORTA.ODR.byte &= ~(GPIO_PIN_2 | GPIO_PIN_3);
+    sfr_PORTA.DDR.byte |= GPIO_PIN_2 | GPIO_PIN_3;
+    sfr_PORTA.CR1.byte |= GPIO_PIN_2 | GPIO_PIN_3;
+
+    // PB4 is true open-drain.
+    sfr_PORTB.ODR.byte &= ~GPIO_PIN_4;
+    sfr_PORTB.CR1.byte &= ~GPIO_PIN_4;
+    sfr_PORTB.DDR.byte |= GPIO_PIN_4;
+
+    BUZZER_PORT.ODR.byte &= ~BUZZER_PIN;
+    BUZZER_PORT.DDR.byte |= BUZZER_PIN;
+    BUZZER_PORT.CR1.byte |= BUZZER_PIN;
+
+    // Bias disconnected inputs, including active-low PD2 (power off).
+    // No strong drive on the sensor's TOUCH or TX outputs.
+    FP_POWER_PORT.DDR.byte &= ~FP_POWER_PIN;
+    sfr_PORTD.CR1.byte |= FP_POWER_PIN | ADC_AIN4_PIN | FP_TOUCH_PIN | FP_UART_RX_PIN;
+    FP_UART_TX_PORT.ODR.byte &= ~FP_UART_TX_PIN;
+    FP_UART_TX_PORT.DDR.byte |= FP_UART_TX_PIN;
+    FP_UART_TX_PORT.CR1.byte |= FP_UART_TX_PIN;
+}
+
 void relay_on(void)
 {
     DOOR_RELAY_PORT.ODR.byte |= DOOR_RELAY_PIN;
@@ -54,11 +79,10 @@ void relay_off(void)
 
 void test_led_on(void)
 {
-    // PB5 is true open-drain. Sink current to turn TestLED on.
-    TEST_LED_PORT.ODR.byte &= ~TEST_LED_PIN;
+    LED_RED_PORT.ODR.byte &= ~LED_RED_PIN;
 }
 
 void test_led_off(void)
 {
-    TEST_LED_PORT.ODR.byte |= TEST_LED_PIN;
+    LED_RED_PORT.ODR.byte |= LED_RED_PIN;
 }

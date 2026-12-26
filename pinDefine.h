@@ -4,11 +4,11 @@
 #include "STM8S103F2.h"
 #include "stm8s103_bits.h"
 
-// STM8 v2 wiring. TEST_LED and FP_POWER are active low.
+// STM8 v2 wiring. Common-anode RGB and FP_POWER are active low.
 // DOOR_RELAY is active high, push-pull, idle low.
 // UART directions are relative to the MCU. Reserve PD1 for SWIM.
-#define TEST_LED_PORT sfr_PORTB
-#define TEST_LED_PIN  GPIO_PIN_5
+#define UNUSED_PB5_PORT sfr_PORTB
+#define UNUSED_PB5_PIN  GPIO_PIN_5
 
 #define LED_RED_PORT sfr_PORTC
 #define LED_RED_PIN  GPIO_PIN_5

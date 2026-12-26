@@ -77,12 +77,16 @@ void relay_off(void)
     DOOR_RELAY_PORT.ODR.byte &= ~DOOR_RELAY_PIN;
 }
 
-void test_led_on(void)
+void led_set(led_color_t color)
 {
-    LED_RED_PORT.ODR.byte &= ~LED_RED_PIN;
-}
-
-void test_led_off(void)
-{
-    LED_RED_PORT.ODR.byte |= LED_RED_PIN;
+    // The three LEDs share one resistor. Turn all off before switching.
+    setmask(LED_RED_PORT.ODR.byte, LED_RED_PIN);
+    setmask(LED_GREEN_PORT.ODR.byte, LED_GREEN_PIN);
+    setmask(LED_BLUE_PORT.ODR.byte, LED_BLUE_PIN);
+    switch (color) {
+        case LED_RED:   clrmask(LED_RED_PORT.ODR.byte, LED_RED_PIN);     break;
+        case LED_GREEN: clrmask(LED_GREEN_PORT.ODR.byte, LED_GREEN_PIN); break;
+        case LED_BLUE:  clrmask(LED_BLUE_PORT.ODR.byte, LED_BLUE_PIN);   break;
+        default:        break;  // LED_OFF or invalid color
+    }
 }

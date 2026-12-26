@@ -6,12 +6,16 @@
 
 ## 開發流程
 
+PC3 採高電位觸發，初始化先預載低電位再啟用推挽輸出。待機測試全程保持低電位。模組極性尚待實測，測試時請先斷開繼電器模組。
+
 ```powershell
-# build project (main.c)
+# Build firmware
 .\build.bat
 ```
 
-- 腳本使用專案內的 SDCC 編譯 `main.c`。
+- 腳本使用專案內的 SDCC 編譯並連結 `main.c`、`func.c`、`power.c` 和 `tim.c`。新版腳位定義在 [pinDefine.h](pinDefine.h)。
+- [tim.c](tim.c) 的 `tim4_init()` 在啟動時呼叫一次，依預設 2 MHz 主時鐘配置 1 ms 週期。`delay_ms()` 使用輪詢，結束後關閉 TIM4 及其時鐘。
+- 目前韌體用於待機電流測試。上電或重置後，PB5 TestLED 亮 5 秒，接著關閉 TIM4、熄燈並進入 HALT。尚未設定觸摸或定時喚醒，按 Reset 可重測。
 - 腳本不會自動燒錄，後續請使用 STVP 手動載入 `build\main.hex` 燒錄。
 
 ## 新版重點摘要
@@ -38,7 +42,7 @@
 |  5  |   PC6   | LED Green                   |   PA1   | -                                 |
 |  6  |   PC5   | LED Red                     |   PA2   | -                                 |
 |  7  |   PC4   | Buzzer                      |   GND   | Ground                            |
-|  8  |   PC3   | Realy(Door), high active    |   5V    | x (原板 5 V 輸入，改板後留空)       |
+|  8  |   PC3   | Relay (Door), active high   |   5V    | x (原板 5 V 輸入，改板後留空)       |
 |  9  |   PB4   | -                           |   3V3   | **僅改板後**接 TP5410 OUT+（5 V）  |
 | 10  |   PB5   | board LED                   |   PA3   | -                                 |
 

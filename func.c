@@ -1,5 +1,6 @@
 #include "pinDefine.h"
 #include "func.h"
+#include "tim.h"
 
 static void input_floating(volatile PORT_t *port, uint8_t mask)
 {
@@ -18,7 +19,7 @@ static void output_high(volatile PORT_t *port, uint8_t mask)
 void gpio_init(void)
 {
     // Preload inactive levels before enabling outputs. Leave PD1/SWIM alone.
-    relay_off();
+    clrmask(DOOR_RELAY_PORT.ODR.byte, DOOR_RELAY_PIN);
     DOOR_RELAY_PORT.DDR.byte |= DOOR_RELAY_PIN;
     DOOR_RELAY_PORT.CR1.byte |= DOOR_RELAY_PIN;
 
@@ -67,14 +68,13 @@ void gpio_halt_test_init(void)
     FP_UART_TX_PORT.CR1.byte |= FP_UART_TX_PIN;
 }
 
-void relay_on(void)
+void open_door(uint16_t duration_ms)
 {
-    DOOR_RELAY_PORT.ODR.byte |= DOOR_RELAY_PIN;
-}
+    if (duration_ms == 0) return;
 
-void relay_off(void)
-{
-    DOOR_RELAY_PORT.ODR.byte &= ~DOOR_RELAY_PIN;
+    setmask(DOOR_RELAY_PORT.ODR.byte, DOOR_RELAY_PIN);
+    delay_ms(duration_ms);
+    clrmask(DOOR_RELAY_PORT.ODR.byte, DOOR_RELAY_PIN);
 }
 
 void led_set(led_color_t color)

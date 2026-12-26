@@ -22,6 +22,8 @@ void main(void)
     delay_ms(1500);
     led_set(LED_OFF);
 
+    // open_door(300);  // 僅供繼電器測試，啟用前先斷開開門迴路。
+
     while (1) {
         enter_halt();
     }

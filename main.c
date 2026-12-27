@@ -10,10 +10,25 @@ void touch_irq(void) __interrupt(_EXTI3_VECTOR_)
     FP_TOUCH_PORT.CR2.byte &= ~FP_TOUCH_PIN;
 }
 
+static void check_battery(void)
+{
+    uint8_t i;
+    if (battery_read_mv() >= BATTERY_LOW_MV) return;
+
+    for (i = 0; i < 7; ++i) {
+        led_set(LED_RED);
+        buzzer_beep(150);
+        led_set(LED_BLUE);
+        delay_ms(150);
+    }
+    led_set(LED_OFF);
+}
+
 static void wait_for_touch(void)
 {
     for (;;) {
         DISABLE_INTERRUPTS();
+        check_battery();
         // A held finger must be released before another falling edge.
         sfr_ITC.CR1.byte = (sfr_ITC.CR1.byte & 0x3f) | 0x80;
         FP_TOUCH_PORT.CR2.byte |= FP_TOUCH_PIN;

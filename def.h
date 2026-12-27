@@ -1,6 +1,8 @@
 #ifndef FINGER_STM8_DEF_H
 #define FINGER_STM8_DEF_H
 
+#define BATTERY_LOW_MV 3500u
+
 typedef enum {
     LED_OFF = 0,
     LED_RED,

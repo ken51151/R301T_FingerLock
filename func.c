@@ -44,7 +44,11 @@ void gpio_init(void)
     input_floating(&FP_TOUCH_PORT, FP_TOUCH_PIN);
     input_floating(&FP_UART_TX_PORT, FP_UART_TX_PIN);
     input_floating(&FP_UART_RX_PORT, FP_UART_RX_PIN);
+    // Battery through a series resistor: never pull PD3 toward VDD.
     input_floating(&ADC_AIN4_PORT, ADC_AIN4_PIN);
+    sfr_CLK.PCKENR2.byte |= CLK_PCKENR2_ADC;
+    sfr_ADC1.TDRL.byte |= BIT(4);
+    sfr_CLK.PCKENR2.byte &= ~CLK_PCKENR2_ADC;
     unused_pins_init();
 }
 
@@ -62,8 +66,39 @@ static void unused_pins_init(void)
     sfr_PORTB.CR1.byte &= ~GPIO_PIN_4;
     sfr_PORTB.DDR.byte |= GPIO_PIN_4;
 
-    // PD3 has no battery divider on the test board.
-    ADC_AIN4_PORT.CR1.byte |= ADC_AIN4_PIN;
+}
+
+// Estimated calibration point from the voltage sweep, independent of the alert threshold.
+#define BATTERY_CAL_ADC 726u
+#define BATTERY_CAL_MV  3500UL
+
+uint16_t battery_read_mv(void)
+{
+    volatile ADC1_t *adc = &sfr_ADC1;
+    uint16_t sum = 0;
+    uint8_t i, low, high;
+
+    sfr_CLK.PCKENR2.byte |= CLK_PCKENR2_ADC;
+    adc->CR2.byte = 0x08; // Right aligned
+    adc->CR1.byte = 1;    // Power on, 2 MHz / 2, single conversion
+    delay_ms(5);
+    adc->CSR.byte = 4;
+    adc->CR1.byte = 1;
+    for (i = 8; i; --i) {
+        // At 2 MHz, overlap the short wait with the 14 us conversion.
+        for (volatile uint8_t wait = 0; wait < 4; ++wait)       __asm__("nop");     // wait a moment between get ADC
+        while (!(adc->CSR.byte & 0x80)) {}
+        low = adc->DRL.byte;  // Read low byte first
+        high = adc->DRH.byte;
+        if (i > 1) {
+            adc->CSR.byte = 4;  // Clear EOC, select AIN4
+            adc->CR1.byte = 1;  // Start next sample before accumulating
+        }
+        sum += ((uint16_t)high << 8) | low;
+    }
+    adc->CR1.byte = 0;
+    sfr_CLK.PCKENR2.byte &= ~CLK_PCKENR2_ADC;
+    return (uint16_t)((sum * BATTERY_CAL_MV) / (8u * BATTERY_CAL_ADC));
 }
 
 void open_door(uint16_t duration_ms)

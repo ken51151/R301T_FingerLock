@@ -9,5 +9,6 @@ void tim4_init(void);
 void tim4_start_ms(void);
 void tim4_stop(void);
 void delay_ms(uint16_t ms);
+void buzzer_beep(uint16_t ms);
 
 #endif

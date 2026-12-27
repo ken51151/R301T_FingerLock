@@ -3,6 +3,32 @@
 
 #include "tim.h"
 
+#define TIM1_CLOCK 0x80u
+#define BUZZER_PERIOD ((2000000UL + 1400UL) / 2800UL)
+
+void buzzer_beep(uint16_t ms)
+{
+    volatile TIM1_t *tim = &sfr_TIM1;
+    if (!ms) return;
+    sfr_CLK.PCKENR1.byte |= TIM1_CLOCK;
+    tim->PSCRH.byte = 0;
+    tim->PSCRL.byte = 0;
+    tim->ARRH.byte = (BUZZER_PERIOD - 1) >> 8;
+    tim->ARRL.byte = (uint8_t)(BUZZER_PERIOD - 1);
+    tim->CCR4H.byte = (BUZZER_PERIOD / 2) >> 8;
+    tim->CCR4L.byte = (uint8_t)(BUZZER_PERIOD / 2);
+    tim->CCMR4.byte = 0x60; // PWM mode 1, 50% duty
+    tim->EGR.byte = 0x01;   // Load prescaler and reset counter
+    tim->CCER2.byte = 0x10; // Enable only CH4 (PC4), leave PC3 to GPIO
+    tim->BKR.byte = 0x80;   // Main output enable
+    tim->CR1.byte = 1;
+    delay_ms(ms);
+    tim->CCER2.byte = 0;
+    tim->BKR.byte = 0;
+    tim->CR1.byte = 0;
+    sfr_CLK.PCKENR1.byte &= ~TIM1_CLOCK;
+}
+
 void tim4_init(void)
 {
     sfr_CLK.PCKENR1.byte |= CLK_PCKENR1_TIM4;

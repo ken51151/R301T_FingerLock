@@ -34,6 +34,7 @@ static fp_result_t check_ack(const uint8_t *buf, uint8_t len, uint8_t expected)
     for (i = 6; i < len - 2; ++i) sum += buf[i];
     if (buf[i] != (sum >> 8) || buf[i + 1] != (uint8_t)sum)
         return FP_BAD_FRAME;
+    if (expected == SEARCH_ACK && buf[9] == 0x09) return FP_NO_MATCH;
     if (buf[9] != 0) return FP_REJECTED;
     if (len != expected) return FP_BAD_FRAME;
     if (len == SEARCH_ACK) {

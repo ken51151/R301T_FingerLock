@@ -35,8 +35,12 @@ void gpio_init(void)
     FP_POWER_PORT.CR1.byte &= ~FP_POWER_PIN;
     FP_POWER_PORT.DDR.byte |= FP_POWER_PIN;
 
+    // Idle low when TIM1 releases PC4.
+    BUZZER_PORT.ODR.byte &= ~BUZZER_PIN;
+    BUZZER_PORT.DDR.byte |= BUZZER_PIN;
+    BUZZER_PORT.CR1.byte |= BUZZER_PIN;
+
     // Keep UART high-Z while the sensor is off.
-    input_floating(&BUZZER_PORT, BUZZER_PIN);
     input_floating(&FP_TOUCH_PORT, FP_TOUCH_PIN);
     input_floating(&FP_UART_TX_PORT, FP_UART_TX_PIN);
     input_floating(&FP_UART_RX_PORT, FP_UART_RX_PIN);
@@ -57,10 +61,6 @@ static void unused_pins_init(void)
     sfr_PORTB.ODR.byte &= ~GPIO_PIN_4;
     sfr_PORTB.CR1.byte &= ~GPIO_PIN_4;
     sfr_PORTB.DDR.byte |= GPIO_PIN_4;
-
-    BUZZER_PORT.ODR.byte &= ~BUZZER_PIN;
-    BUZZER_PORT.DDR.byte |= BUZZER_PIN;
-    BUZZER_PORT.CR1.byte |= BUZZER_PIN;
 
     // PD3 has no battery divider on the test board.
     ADC_AIN4_PORT.CR1.byte |= ADC_AIN4_PIN;

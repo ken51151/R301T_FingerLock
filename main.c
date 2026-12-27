@@ -27,12 +27,23 @@ static void wait_for_touch(void)
 
 static void identify_and_signal(void)
 {
+    fp_result_t result;
+    uint8_t i;
     led_set(LED_BLUE);
     // The module is powered down before the relay draws current.
-    if (r301t_identify() == FP_OK) {
+    result = r301t_identify();
+    if (result == FP_OK) {
         led_set(LED_GREEN);
         open_door(300);
         delay_ms(700);
+    } else if (result == FP_NO_MATCH) {
+        for (i = 0; i < 3; ++i) {
+            if (i) delay_ms(120);
+            led_set(LED_RED);
+            buzzer_beep(120);
+            led_set(LED_OFF);
+        }
+        return;
     } else {
         led_set(LED_RED);
         delay_ms(1000);
@@ -56,7 +67,10 @@ void main(void)
 {
     gpio_init();
     tim4_init();
-    delay_ms(700);  // Keep the sensor untouched during TOUCH calibration.
+    led_set(LED_GREEN);
+    buzzer_beep(400);
+    led_set(LED_OFF);
+    delay_ms(300);  // Complete the 700 ms TOUCH calibration window.
     while (1) {
         wait_for_touch();
         identify_and_signal();

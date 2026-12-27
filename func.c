@@ -2,6 +2,8 @@
 #include "func.h"
 #include "tim.h"
 
+static void unused_pins_init(void);
+
 static void input_floating(volatile PORT_t *port, uint8_t mask)
 {
     port->CR2.byte &= ~mask;
@@ -39,10 +41,11 @@ void gpio_init(void)
     input_floating(&FP_UART_TX_PORT, FP_UART_TX_PIN);
     input_floating(&FP_UART_RX_PORT, FP_UART_RX_PIN);
     input_floating(&ADC_AIN4_PORT, ADC_AIN4_PIN);
+    unused_pins_init();
 }
 
-// Bare-board current test only. Keep PD1/SWIM and PB5 untouched.
-void gpio_halt_test_init(void)
+// Leave PD1/SWIM, PB5 and the fingerprint interface as configured above.
+static void unused_pins_init(void)
 {
     // PA1 becomes a pulled-up input in HALT. Drive unused PA2/PA3 low.
     sfr_PORTA.CR1.byte |= GPIO_PIN_1;
@@ -59,13 +62,8 @@ void gpio_halt_test_init(void)
     BUZZER_PORT.DDR.byte |= BUZZER_PIN;
     BUZZER_PORT.CR1.byte |= BUZZER_PIN;
 
-    // Bias disconnected inputs, including active-low PD2 (power off).
-    // No strong drive on the sensor's TOUCH or TX outputs.
-    FP_POWER_PORT.DDR.byte &= ~FP_POWER_PIN;
-    sfr_PORTD.CR1.byte |= FP_POWER_PIN | ADC_AIN4_PIN | FP_TOUCH_PIN | FP_UART_RX_PIN;
-    FP_UART_TX_PORT.ODR.byte &= ~FP_UART_TX_PIN;
-    FP_UART_TX_PORT.DDR.byte |= FP_UART_TX_PIN;
-    FP_UART_TX_PORT.CR1.byte |= FP_UART_TX_PIN;
+    // PD3 has no battery divider on the test board.
+    ADC_AIN4_PORT.CR1.byte |= ADC_AIN4_PIN;
 }
 
 void open_door(uint16_t duration_ms)

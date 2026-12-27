@@ -47,10 +47,11 @@ static void identify_and_signal(void)
     led_set(LED_BLUE);
     // The module is powered down before the relay draws current.
     result = r301t_identify();
-    if (result == FP_OK) {
+    if (result == FP_OK || result == FP_MASTER) {
         led_set(LED_GREEN);
         open_door(300);
         delay_ms(700);
+        if (result == FP_MASTER) r301t_enroll();
     } else if (result == FP_NO_MATCH) {
         for (i = 0; i < 3; ++i) {
             if (i) delay_ms(120);

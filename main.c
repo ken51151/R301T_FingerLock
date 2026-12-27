@@ -6,7 +6,7 @@
 
 void touch_irq(void) __interrupt(_EXTI3_VECTOR_)
 {
-    // No UART or delays in the ISR. Re-arm after the test.
+    // No UART or delays in the ISR. Re-arm after recognition.
     FP_TOUCH_PORT.CR2.byte &= ~FP_TOUCH_PIN;
 }
 
@@ -25,26 +25,19 @@ static void wait_for_touch(void)
     }
 }
 
-static void test_fingerprint_cable(void)
+static void identify_and_signal(void)
 {
-    fp_result_t result;
     led_set(LED_BLUE);
-    result = r301t_probe();
-    led_set(LED_OFF);
-    delay_ms(100);
-    if (result == FP_OK) {
+    // The module is powered down before the relay draws current.
+    if (r301t_identify() == FP_OK) {
         led_set(LED_GREEN);
-        delay_ms(1000);
-        led_set(LED_OFF);
+        open_door(300);
+        delay_ms(700);
     } else {
-        uint8_t flashes = (uint8_t)result;
-        while (flashes--) {
-            led_set(LED_RED);
-            delay_ms(250);
-            led_set(LED_OFF);
-            delay_ms(200);
-        }
+        led_set(LED_RED);
+        delay_ms(1000);
     }
+    led_set(LED_OFF);
 }
 
 /*
@@ -65,7 +58,7 @@ void main(void)
     tim4_init();
     delay_ms(700);  // Keep the sensor untouched during TOUCH calibration.
     while (1) {
-        test_fingerprint_cable();
         wait_for_touch();
+        identify_and_signal();
     }
 }

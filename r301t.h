@@ -8,7 +8,7 @@ typedef enum {
     FP_REJECTED
 } fp_result_t;
 
-// Powers the module for one read-only command, then releases TX/RX and power.
-fp_result_t r301t_probe(void);
+// FP_OK requires a matched template. Always releases UART and module power.
+fp_result_t r301t_identify(void);
 
 #endif

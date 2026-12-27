@@ -12,11 +12,13 @@
 #define GPIO_PIN_7 (1u << 7)
 
 #define CLK_PRESCALER_HSIDIV8  0x18u
+#define CLK_PCKENR1_UART1      0x08u
 #define CLK_PCKENR1_TIM4       0x10u
 #define CLK_PCKENR2_ADC        0x08u
 #define ADC_TDRL_AIN5          0x20u
 #define ADC_TDRL_AIN6          0x40u
 #define FLASH_CR1_HALT         0x08u
+#define UART1_SR_ERRORS        0x0fu  // OR_LHE, NF, FE, PE
 
 #define TIM4_PRESCALER_16      4u
 #define TIM4_PRESCALER_64      6u

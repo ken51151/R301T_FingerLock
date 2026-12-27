@@ -34,7 +34,7 @@ R301T 上電 500 ms 後，以 57600 bps、8N1、地址 FFFFFFFF 依序取像（0
 .\build.bat
 ```
 
-- 腳本使用專案內的 SDCC 編譯並連結 `main.c`、`func.c`、`power.c`、`tim.c` 和 [r301t.c](r301t.c)。新版腳位定義在 [pinDefine.h](pinDefine.h)。
+- 腳本使用專案內的 SDCC 編譯並連結 `main.c`、`func.c`、`power.c`、`tim.c`、[uart.c](uart.c) 和 [r301t.c](r301t.c)。[uart.h](uart.h) 提供 UART1 初始化、收發及關閉介面，R301T 封包和指紋流程由 `r301t.c` 處理。新版腳位定義在 [pinDefine.h](pinDefine.h)。
 - [tim.c](tim.c) 的 `tim4_init()` 在啟動時呼叫一次，依預設 2 MHz 主時鐘配置 1 ms 週期。`delay_ms()` 使用輪詢，結束後關閉 TIM4 及其時鐘。
 - `build.bat` 僅編譯，輸出 `build\main.hex`。
 

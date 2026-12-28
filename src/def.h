@@ -1,6 +1,9 @@
 #ifndef FINGER_STM8_DEF_H
 #define FINGER_STM8_DEF_H
 
+#define _VERSION        0
+#define _REVISION       0
+
 #define BATTERY_LOW_MV 3500u
 
 typedef enum {

@@ -1,4 +1,5 @@
 #include "func.h"
+#include "indicator.h"
 #include "pinDefine.h"
 #include "power.h"
 #include "r301t.h"
@@ -12,18 +13,7 @@ void touch_irq(void) __interrupt(_EXTI3_VECTOR_)
 
 static void check_battery(void)
 {
-    if (battery_read_mv() >= BATTERY_LOW_MV) return;
-    led_set(LED_OFF);
-    delay_ms(300);      // 固定延遲讓其他音效有個分隔
-    uint8_t i;
-    uint16_t hz;
-    for (i = 0; i < 5; ++i) {
-        led_set(LED_RED);
-        for (hz = 3400; hz >= 1600; hz -= 60) buzzer_tone(hz, 10);
-        led_set(LED_BLUE);
-        delay_ms(150);
-    }
-    led_set(LED_OFF);
+    if (battery_read_mv() < BATTERY_LOW_MV) indicator_show(IND_LOW_BATTERY);
 }
 
 static void wait_for_touch(void)
@@ -36,35 +26,12 @@ static void wait_for_touch(void)
         FP_TOUCH_PORT.CR2.byte |= FP_TOUCH_PIN;
         enter_halt();
         DISABLE_INTERRUPTS();
-        led_set(LED_GREEN);
+        indicator_show(IND_SCANNING);
         FP_TOUCH_PORT.CR2.byte &= ~FP_TOUCH_PIN;
         delay_ms(20);
         if (!(FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN)) return;
-        led_set(LED_OFF);
+        indicator_show(IND_OFF);
     }
-}
-
-static void buzzerError(uint8_t times)
-{
-    uint16_t hz = 2200;
-    while (times) {
-        led_set(LED_RED);
-        buzzer_tone(hz, 120);
-        hz -= 150;
-        led_set(LED_OFF);
-        if (--times) delay_ms(120);
-    }
-}
-
-static void buzzerCommError(void)
-{
-    uint8_t i;
-    led_set(LED_RED);
-    for (i = 0; i < 4; ++i) {
-        buzzer_tone(2800, 150);
-        buzzer_tone(1800, 150);
-    }
-    led_set(LED_OFF);
 }
 
 static void identify_and_signal(void)
@@ -74,26 +41,20 @@ static void identify_and_signal(void)
     result = r301t_identify();
     if (result == FP_OK || result == FP_MASTER) {
         open_door(300);
-        // Green stays on after the last scan step. Relay is already off.
-        delay_ms(150);
-        buzzer_tone(2400, 100);
-        buzzer_tone(3200, 230);
-        delay_ms(220);
+        indicator_show(IND_UNLOCK);
         if (result == FP_MASTER) r301t_enroll();
     } else if (result == FP_IMAGE_FAILED) {
-        buzzerError(1);
+        indicator_show(IND_IMAGE_FAILED);
     } else if (result == FP_FEATURE_FAILED) {
-        buzzerError(2);
+        indicator_show(IND_FEATURE_FAILED);
     } else if (result == FP_NO_MATCH) {
-        buzzerError(3);
+        indicator_show(IND_DENIED);
     } else if (result == FP_TIMEOUT || result == FP_BAD_FRAME || result == FP_PACKET_ERROR) {
-        buzzerCommError();
+        indicator_show(IND_COMM_ERROR);
     } else {
-        led_set(LED_RED);
-        delay_ms(1000);
-        led_set(LED_OFF);
+        indicator_show(IND_SEARCH_ERROR);
     }
-    led_set(LED_OFF);
+    indicator_show(IND_OFF);
 }
 
 /*
@@ -112,12 +73,7 @@ void main(void)
 {
     gpio_init();
     tim4_init();
-    led_set(LED_GREEN);
-    buzzer_tone(2000, 120);
-    buzzer_tone(2400, 150);
-    buzzer_tone(2800, 300);
-    led_set(LED_OFF);
-    delay_ms(130); // Complete the 700 ms TOUCH calibration window.
+    indicator_show(IND_BOOT);
     while (1) {
         wait_for_touch();
         identify_and_signal();

@@ -5,7 +5,7 @@
       "name": "STM8",
       "compilerPath": "",
       "includePath": [
-        "${workspaceFolder}",
+        "${workspaceFolder}/src",
         "${workspaceFolder}/Drivers/STM8S103/Inc",
         "${workspaceFolder}/Tools/SDCC/include"
       ],

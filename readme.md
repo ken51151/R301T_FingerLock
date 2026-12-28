@@ -45,9 +45,9 @@ R301T 上電 500 ms 後，以 57600 bps、8N1、地址 FFFFFFFF 依序取像（0
 .\build.bat
 ```
 
-- 腳本使用專案內的 SDCC 編譯並連結 `main.c`、`func.c`、`indicator.c`、`power.c`、`tim.c`、[uart.c](uart.c) 和 [r301t.c](r301t.c)。[uart.h](uart.h) 提供 UART1 初始化、收發及關閉介面，R301T 封包和指紋流程由 `r301t.c` 處理。新版腳位定義在 [pinDefine.h](pinDefine.h)。
-- [indicator.h](indicator.h) 定義提示情境，燈色、頻率與節奏集中在 [indicator.c](indicator.c)。一般提示呼叫 `indicator_show()`，錄入進度及錯誤次數分別傳給 `indicator_enroll_accepted()` 和 `indicator_enroll_error()`。提示會占用 TIM4，請在 UART 收發完成後呼叫。
-- [tim.c](tim.c) 的 `tim4_init()` 在啟動時呼叫一次，依預設 2 MHz 主時鐘配置 1 ms 週期。`delay_ms()` 使用輪詢，結束後關閉 TIM4 及其時鐘。
+- 腳本使用專案內的 SDCC 編譯並連結 [src](src/) 內的 `main.c`、`func.c`、`indicator.c`、`power.c`、`tim.c`、[uart.c](src/uart.c) 和 [r301t.c](src/r301t.c)。[uart.h](src/uart.h) 提供 UART1 初始化、收發及關閉介面，R301T 封包和指紋流程由 `r301t.c` 處理。新版腳位定義在 [pinDefine.h](src/pinDefine.h)。
+- [indicator.h](src/indicator.h) 定義提示情境，燈色、頻率與節奏集中在 [indicator.c](src/indicator.c)。一般提示呼叫 `indicator_show()`，錄入進度及錯誤次數分別傳給 `indicator_enroll_accepted()` 和 `indicator_enroll_error()`。提示會占用 TIM4，請在 UART 收發完成後呼叫。
+- [tim.c](src/tim.c) 的 `tim4_init()` 在啟動時呼叫一次，依預設 2 MHz 主時鐘配置 1 ms 週期。`delay_ms()` 使用輪詢，結束後關閉 TIM4 及其時鐘。
 - `build.bat` 僅編譯，輸出 `build\main.hex`。
 
 ### 燒錄韌體
@@ -111,7 +111,7 @@ R301T 上電 500 ms 後，以 57600 bps、8N1、地址 FFFFFFFF 依序取像（0
 
 ## 舊版架構摘要 (僅參考)
 
-舊版採用觸摸上電、MCU 自保持與自斷電設計。接線可參考[舊版電路圖](data/Finger_circuit.png)，控制流程以 [原始韌體](main.c) 為準。
+舊版採用觸摸上電、MCU 自保持與自斷電設計。接線可參考[舊版電路圖](docs/Finger_circuit.png)，控制流程以 [原始韌體](old_project/main.c) 為準。
 
 1. **觸摸上電**　R301T 的 TOUCH 電路獨立供電。手指觸碰時，低電位訊號觸發外部電路，接通 STM8 開發板電源。
 2. **指紋辨識**　STM8 啟動後拉高 PD1 維持自身供電，透過 PB5 讀取觸摸訊號，拉高 PD2 接通 R301T 的 5 V 主電源，再透過 UART1 進行辨識。

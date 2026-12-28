@@ -7,6 +7,8 @@ typedef enum {
     FP_TIMEOUT,
     FP_BAD_FRAME,
     FP_REJECTED,
+    FP_IMAGE_FAILED,
+    FP_FEATURE_FAILED,
     FP_NO_MATCH,
     FP_PACKET_ERROR
 } fp_result_t;

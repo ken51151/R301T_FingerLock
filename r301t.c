@@ -71,15 +71,28 @@ static fp_result_t exchange(const uint8_t *command, uint8_t size, uint8_t expect
     return check_ack(expected, expected);
 }
 
+static void blink_progress(led_color_t color)
+{
+    led_set(LED_OFF);
+    delay_ms(20);
+    led_set(color);
+}
+
 static fp_result_t identify(void)
 {
     fp_result_t result;
-    if (FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN) return FP_REJECTED;
+    if (FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN) return FP_IMAGE_FAILED;
     result = exchange(get_image, sizeof(get_image), SHORT_ACK);
+    if (result == FP_REJECTED) return FP_IMAGE_FAILED;
     if (result != FP_OK) return result;
+    blink_progress(LED_GREEN);
     result = exchange(gen_char, sizeof(gen_char), SHORT_ACK);
+    if (result == FP_REJECTED) return FP_FEATURE_FAILED;
     if (result != FP_OK) return result;
-    return exchange(search, sizeof(search), SEARCH_ACK);
+    blink_progress(LED_GREEN);
+    result = exchange(search, sizeof(search), SEARCH_ACK);
+    if (result == FP_OK || result == FP_MASTER) blink_progress(LED_GREEN);
+    return result;
 }
 
 static void sensor_on(void)
@@ -189,23 +202,16 @@ static void enroll_error(uint8_t times)
     led_set(LED_OFF);
 }
 
-static void blink_blue(void)
-{
-    led_set(LED_OFF);
-    delay_ms(20);
-    led_set(LED_BLUE);
-}
-
 static uint8_t capture_sample(uint8_t first)
 {
     delay_ms(120); // Together with the 20 ms debounce, allow 140 ms to settle.
     if (enroll_cmd(get_image, SHORT_ACK, 3) != FP_OK) return 1;
-    blink_blue();
+    blink_progress(LED_BLUE);
     if (enroll_cmd(first ? gen_char : gen_second, SHORT_ACK, 2) != FP_OK) return 2;
-    blink_blue();
+    blink_progress(LED_BLUE);
     if (!first) {
         if (enroll_cmd(match, WORD_ACK, 2) != FP_OK) return 3;
-        blink_blue();
+        blink_progress(LED_BLUE);
         if (enroll_cmd(merge, SHORT_ACK, 2) != FP_OK) return 4;
     }
     return 0;
@@ -215,8 +221,6 @@ void r301t_enroll(void)
 {
     uint16_t slot;
     uint8_t accepted = 0, error;
-    led_set(LED_BLUE);
-    delay_ms(100);
     led_set(LED_OFF);
     sensor_on();
     slot = free_slot();
@@ -224,6 +228,10 @@ void r301t_enroll(void)
         enroll_error(4);
         goto done;
     }
+    led_set(LED_BLUE);
+    buzzer_tone(2200, 100);
+    buzzer_tone(2800, 100);
+    buzzer_tone(2200, 100);
     while (accepted < ENROLL_SAMPLES) {
         led_set(LED_BLUE);
         if (!next_touch()) goto done;
@@ -234,11 +242,19 @@ void r301t_enroll(void)
             continue;
         }
         ++accepted;
-        buzzer_beep(100);
+        buzzer_tone(2000u + 100u * (accepted - 1u), 70);
+        led_set(LED_OFF);
         delay_ms(30);
     }
-    if (store_template(slot) == FP_OK) buzzer_beep(1500);
-    else enroll_error(5);
+    if (store_template(slot) == FP_OK) {
+        led_set(LED_BLUE);
+        buzzer_tone(2000, 80);
+        buzzer_tone(2400, 120);
+        buzzer_tone(2800, 160);
+        buzzer_tone(3400, 360);
+    } else {
+        enroll_error(5);
+    }
 done:
     sensor_off();
     led_set(LED_OFF);

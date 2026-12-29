@@ -72,7 +72,7 @@ void indicator_show(indicator_t event)
         led_set(LED_GREEN);
         buzzer_tone(2000, 120);
         buzzer_tone(2400, 150);
-        buzzer_tone(2800, 300);
+        buzzer_tone(3200, 300);
         led_set(LED_OFF);
         delay_ms(130); // Complete the 700 ms TOUCH calibration window.
         break;

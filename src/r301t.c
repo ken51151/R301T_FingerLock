@@ -60,6 +60,7 @@ static fp_result_t exchange(const uint8_t *command, uint8_t size, uint8_t expect
     uart_result_t result;
     uint16_t timeout = (expected == SEARCH_ACK) ? 2000 : 1000;
 
+    uart_buf_clear();
     if (uart_write(command, size) != UART_OK) return FP_TIMEOUT;
     // A short error ACK may replace a longer reply.
     result = uart_read(buf, SHORT_ACK, timeout, 20);
@@ -71,19 +72,37 @@ static fp_result_t exchange(const uint8_t *command, uint8_t size, uint8_t expect
     return check_ack(expected, expected);
 }
 
+static fp_result_t run_cmd(const uint8_t *cmd, uint8_t expected, uint8_t tries)
+{
+    fp_result_t result;
+    for (;;) {
+        if (cmd == get_image && FP_TOUCH_RELEASE()) return FP_REJECTED;
+        result = exchange(cmd, cmd[8] + 9, expected);
+        if (tries <= 1) return result;
+        if (result == FP_BAD_FRAME) {
+            // A damaged ACK cannot confirm whether Merge or Store succeeded.
+            if (cmd == merge || cmd[9] == 0x06) return result;
+        } else if (result != FP_TIMEOUT && result != FP_PACKET_ERROR) {
+            return result;
+        }
+        --tries;
+        // Allow the tail of a damaged reply (up to 44 bytes at 57600) to finish.
+        delay_ms(20);
+    }
+}
+
 static fp_result_t identify(void)
 {
     fp_result_t result;
-    if (FP_TOUCH_RELEASE()) return FP_IMAGE_FAILED;
-    result = exchange(get_image, sizeof(get_image), SHORT_ACK);
+    result = run_cmd(get_image, SHORT_ACK, 3);
     if (result == FP_REJECTED) return FP_IMAGE_FAILED;
     if (result != FP_OK) return result;
     indicator_show(IND_SCAN_STEP);
-    result = exchange(gen_char, sizeof(gen_char), SHORT_ACK);
+    result = run_cmd(gen_char, SHORT_ACK, 2);
     if (result == FP_REJECTED) return FP_FEATURE_FAILED;
     if (result != FP_OK) return result;
     indicator_show(IND_SCAN_STEP);
-    result = exchange(search, sizeof(search), SEARCH_ACK);
+    result = run_cmd(search, SEARCH_ACK, 2);
     if (result == FP_OK || result == FP_MASTER) indicator_show(IND_SCAN_STEP);
     return result;
 }
@@ -111,20 +130,6 @@ fp_result_t r301t_identify(void)
     return result;
 }
 
-static fp_result_t enroll_cmd(const uint8_t *cmd, uint8_t expected, uint8_t tries)
-{
-    fp_result_t result;
-    do {
-        if (cmd == get_image && FP_TOUCH_RELEASE()) {
-            result = FP_REJECTED;
-            break;
-        }
-        result = exchange(cmd, cmd[8] + 9, expected);
-        if (result != FP_TIMEOUT && result != FP_PACKET_ERROR) break;
-    } while (--tries);
-    return result;
-}
-
 static uint8_t slot_used(uint8_t bit)
 {
     return buf[10 + (bit >> 3)] & (1u << (bit & 7));
@@ -134,7 +139,7 @@ static uint16_t free_slot(void)
 {
     uint8_t index[] = { COMMAND_PREFIX, 4, 0x1f, 0, 0, 0x24 };
     uint16_t count, slot, hole = 0;
-    if (enroll_cmd(get_count, WORD_ACK, 3) != FP_OK) return 0;
+    if (run_cmd(get_count, WORD_ACK, 3) != FP_OK) return 0;
     count = reply_word();
     if (!count || count >= SEARCH_COUNT) return 0;
 
@@ -142,7 +147,7 @@ static uint16_t free_slot(void)
     // The manual only specifies index pages 0..3. Never write an unchecked ID.
     for (index[10] = 0; index[10] < 4; ++index[10]) {
         index[12] = 0x24 + index[10];
-        if (enroll_cmd(index, INDEX_ACK, 2) != FP_OK) return 0;
+        if (run_cmd(index, INDEX_ACK, 2) != FP_OK) return 0;
         if (!index[10] && !slot_used(0)) return 0;
         if (index[10] == (count >> 8) && !slot_used((uint8_t)count)) return count;
         for (slot = 0; !hole && slot < 256; ++slot) {
@@ -163,7 +168,7 @@ static fp_result_t store_template(uint16_t slot)
     sum = 14u + cmd[11] + cmd[12];
     cmd[13] = sum >> 8;
     cmd[14] = (uint8_t)sum;
-    return enroll_cmd(cmd, SHORT_ACK, 2);
+    return run_cmd(cmd, SHORT_ACK, 2);
 }
 
 // Require a stable release followed by a new touch, even after a failed scan.
@@ -188,14 +193,14 @@ static uint8_t next_touch(void)
 static uint8_t capture_sample(uint8_t first)
 {
     delay_ms(120); // Together with the 20 ms debounce, allow 140 ms to settle.
-    if (enroll_cmd(get_image, SHORT_ACK, 3) != FP_OK) return 1;
+    if (run_cmd(get_image, SHORT_ACK, 3) != FP_OK) return 1;
     indicator_show(IND_ENROLL_STEP);
-    if (enroll_cmd(first ? gen_char : gen_second, SHORT_ACK, 2) != FP_OK) return 2;
+    if (run_cmd(first ? gen_char : gen_second, SHORT_ACK, 2) != FP_OK) return 2;
     indicator_show(IND_ENROLL_STEP);
     if (!first) {
-        if (enroll_cmd(match, WORD_ACK, 2) != FP_OK) return 3;
+        if (run_cmd(match, WORD_ACK, 2) != FP_OK) return 3;
         indicator_show(IND_ENROLL_STEP);
-        if (enroll_cmd(merge, SHORT_ACK, 2) != FP_OK) return 4;
+        if (run_cmd(merge, SHORT_ACK, 2) != FP_OK) return 4;
     }
     return 0;
 }

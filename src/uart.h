@@ -12,8 +12,9 @@ typedef enum {
 // UART1, 57600 baud, 8N1. Call after gpio_init() and tim4_init().
 void uart_init(void);
 void uart_deinit(void);
+void uart_buf_clear(void);
 uart_result_t uart_write(const uint8_t *data, uint8_t len);
-// Read exactly len bytes. Uses TIM4 exclusively; timeout restarts for each byte.
+// Read exactly len bytes. Timeout restarts for each byte, with 10 ms resolution.
 uart_result_t uart_read(uint8_t *data, uint8_t len, uint16_t first_ms, uint16_t gap_ms);
 
 #endif

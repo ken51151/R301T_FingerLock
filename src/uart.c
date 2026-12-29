@@ -6,6 +6,13 @@
 #define UART (*(volatile UART1_t *)&sfr_UART1)
 #define TX_POLL_LIMIT 2000u
 
+void uart_buf_clear(void)
+{
+    // Read status then data to discard a pending byte and clear receive errors.
+    (void)UART.SR.byte;
+    (void)UART.DR.byte;
+}
+
 void uart_init(void)
 {
     sfr_CLK.PCKENR1.byte |= CLK_PCKENR1_UART1;
@@ -18,8 +25,7 @@ void uart_init(void)
     FP_UART_TX_PORT.ODR.byte |= FP_UART_TX_PIN;
     FP_UART_TX_PORT.DDR.byte |= FP_UART_TX_PIN;
     FP_UART_TX_PORT.CR1.byte |= FP_UART_TX_PIN;
-    (void)UART.SR.byte;
-    (void)UART.DR.byte;
+    uart_buf_clear();
     UART.CR2.TEN = 1;
     UART.CR2.REN = 1;
 }
@@ -51,11 +57,11 @@ uart_result_t uart_write(const uint8_t *data, uint8_t len)
 
 uart_result_t uart_read(uint8_t *data, uint8_t len, uint16_t first_ms, uint16_t gap_ms)
 {
-    uint16_t start = tim4_now();
+    uint16_t start = tim4_base_ms();
     uint16_t timeout = first_ms;
     while (len--) {
         while (!UART.SR.RXNE && !(UART.SR.byte & UART1_SR_ERRORS)) {
-            if (tim4_elapsed(start) >= timeout) return UART_TIMEOUT;
+            if ((uint16_t)(tim4_base_ms() - start) >= timeout) return UART_TIMEOUT;
         }
         // Read SR then DR to clear receive errors, including overrun.
         if (UART.SR.byte & UART1_SR_ERRORS) {
@@ -64,7 +70,7 @@ uart_result_t uart_read(uint8_t *data, uint8_t len, uint16_t first_ms, uint16_t 
         }
         *data++ = UART.DR.byte;
         if (len) {
-            start = tim4_now();
+            start = tim4_base_ms();
             timeout = gap_ms;
         }
     }

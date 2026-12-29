@@ -55,7 +55,7 @@ void tim4_init(void)
 void tim4_irq(void) __interrupt(_TIM4_OVR_UIF_VECTOR_)
 {
     TIMER4.SR.byte = 0;
-    base_ms += 10;
+    base_ms += TIM4_TICK_MS;
 }
 
 void tim4_stop(void)
@@ -64,6 +64,11 @@ void tim4_stop(void)
     TIMER4.CR1.byte = TIM4_CR1_URS;
     TIMER4.SR.byte = 0;
     sfr_CLK.PCKENR1.byte &= ~CLK_PCKENR1_TIM4;
+}
+
+uint16_t tim4_base_ms(void)
+{
+    return base_ms;
 }
 
 uint16_t tim4_now(void)
@@ -75,7 +80,7 @@ uint16_t tim4_now(void)
         base = base_ms;
         count = TIMER4.CNTR.byte;
     } while ((TIMER4.SR.byte & TIM4_SR_UIF) || base != base_ms);
-    return base + (uint16_t)count * 10u / 156u;
+    return base + (uint16_t)count * TIM4_TICK_MS / 156u;
 }
 
 uint16_t tim4_elapsed(uint16_t start)

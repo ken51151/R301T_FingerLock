@@ -3,11 +3,12 @@
 
 #include <stdint.h>
 
-// Call once before delay_ms(). Assumes the reset master clock (HSI / 8).
+// Start at boot and after HALT. Stop with interrupts masked before HALT.
 void tim4_init(void);
-// Exclusive use of the 1 ms tick. Stop before calling delay_ms().
-void tim4_start_ms(void);
 void tim4_stop(void);
+// Foreground only, with interrupts enabled. Timestamps reset on wake.
+uint16_t tim4_now(void);
+uint16_t tim4_elapsed(uint16_t start);
 void delay_ms(uint16_t ms);
 void buzzer_tone(uint16_t hz, uint16_t ms);
 void buzzer_beep(uint16_t ms);

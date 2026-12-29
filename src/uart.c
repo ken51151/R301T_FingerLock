@@ -51,31 +51,22 @@ uart_result_t uart_write(const uint8_t *data, uint8_t len)
 
 uart_result_t uart_read(uint8_t *data, uint8_t len, uint16_t first_ms, uint16_t gap_ms)
 {
-    volatile TIM4_t *timer = &sfr_TIM4;
-    uart_result_t result = UART_OK;
-    uint16_t remaining = first_ms;
-    tim4_start_ms();
+    uint16_t start = tim4_now();
+    uint16_t timeout = first_ms;
     while (len--) {
         while (!UART.SR.RXNE && !(UART.SR.byte & UART1_SR_ERRORS)) {
-            if (!remaining) {
-                result = UART_TIMEOUT;
-                goto done;
-            }
-            if (timer->SR.UIF) {
-                timer->SR.byte = 0;
-                --remaining;
-            }
+            if (tim4_elapsed(start) >= timeout) return UART_TIMEOUT;
         }
         // Read SR then DR to clear receive errors, including overrun.
         if (UART.SR.byte & UART1_SR_ERRORS) {
             (void)UART.DR.byte;
-            result = UART_RX_ERROR;
-            break;
+            return UART_RX_ERROR;
         }
         *data++ = UART.DR.byte;
-        remaining = gap_ms;
+        if (len) {
+            start = tim4_now();
+            timeout = gap_ms;
+        }
     }
-done:
-    tim4_stop();
-    return result;
+    return UART_OK;
 }

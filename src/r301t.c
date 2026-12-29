@@ -169,20 +169,20 @@ static fp_result_t store_template(uint16_t slot)
 // Require a stable release followed by a new touch, even after a failed scan.
 static uint8_t next_touch(void)
 {
-    uint16_t remaining = ADD_FINGER_TIMEOUT;
+    uint16_t start = tim4_now();
     uint8_t released = 0, stable = 0, pressed;
-    while (remaining--) {
-        delay_ms(1);
+    for (;;) {
+        delay_ms(10);
+        if (tim4_elapsed(start) >= ADD_FINGER_TIMEOUT) return 0;
         pressed = !(FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN);
         if (pressed != released) {
             stable = 0;
-        } else if (++stable == 20) {
+        } else if (++stable == 3) {  // Three samples span two 10 ms intervals.
             if (released) return 1;
             released = 1;
             stable = 0;
         }
     }
-    return 0;
 }
 
 static uint8_t capture_sample(uint8_t first)

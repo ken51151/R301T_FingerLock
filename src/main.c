@@ -5,6 +5,9 @@
 #include "r301t.h"
 #include "tim.h"
 
+// SDCC builds the interrupt vector table in the translation unit containing main.
+void tim4_irq(void) __interrupt(_TIM4_OVR_UIF_VECTOR_);
+
 void touch_irq(void) __interrupt(_EXTI3_VECTOR_)
 {
     // No UART or delays in the ISR. Re-arm after recognition.
@@ -19,17 +22,23 @@ static void check_battery(void)
 static void wait_for_touch(void)
 {
     for (;;) {
-        DISABLE_INTERRUPTS();
         check_battery();
+        DISABLE_INTERRUPTS();
+        tim4_stop();
         // A held finger must be released before another falling edge.
         sfr_ITC.CR1.byte = (sfr_ITC.CR1.byte & 0x3f) | 0x80;
         FP_TOUCH_PORT.CR2.byte |= FP_TOUCH_PIN;
         enter_halt();
         DISABLE_INTERRUPTS();
-        indicator_show(IND_SCANNING);
         FP_TOUCH_PORT.CR2.byte &= ~FP_TOUCH_PIN;
-        delay_ms(20);
-        if (!(FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN)) return;
+        tim4_init();
+        ENABLE_INTERRUPTS();
+        indicator_show(IND_SCANNING);
+        delay_ms(10);
+        if (!(FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN)) {
+            delay_ms(10);
+            if (!(FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN)) return;
+        }
         indicator_show(IND_OFF);
     }
 }
@@ -73,6 +82,7 @@ void main(void)
 {
     gpio_init();
     tim4_init();
+    ENABLE_INTERRUPTS();
     indicator_show(IND_BOOT);
     while (1) {
         wait_for_touch();

@@ -22,6 +22,8 @@
 
 #define TIM4_PRESCALER_16      4u
 #define TIM4_PRESCALER_64      6u
+#define TIM4_PRESCALER_128     7u
+#define TIM4_IER_UIE           0x01u
 #define TIM4_EGR_UG            0x01u
 #define TIM4_CR1_CEN           0x01u
 #define TIM4_CR1_URS           0x04u

@@ -10,7 +10,7 @@
 
 適用於舊款 R301T，主電源由 PD2 低有效控制 S8550，TOUCH 獨立供電。確認模組 RXD 可接受 MCU 的 TX 高電位，並確認模組 TXD 高電位符合 MCU 輸入規格後再使用。PD3（AIN4）經串聯電阻接電池正極，關閉內部上拉及 Schmitt Trigger。
 
-上電時先放開感應面，等候 700 ms 後檢查電量再進入 HALT。PD4 下降沿喚醒，20 ms 後仍為低才開啟指紋主電源。請保持按壓至顯示結果，放開再觸摸可重新辨識。
+上電時先放開感應面，等候 700 ms 後檢查電量再進入 HALT。PD4 下降沿喚醒，10 ms 和 20 ms 後皆為低才開啟指紋主電源。請保持按壓至顯示結果，放開再觸摸可重新辨識。
 
 R301T 上電 500 ms 後，以 57600 bps、8N1、地址 FFFFFFFF 依序取像（0x01）、產生特徵至緩衝區 1（0x02）、搜尋既有指紋（0x04）。沿用舊版 0x06A0 筆的搜尋範圍，包含編號 0 至 1695。一般指紋只開門，編號 0 的管理員指紋開門後自動進入新增模式。
 
@@ -46,8 +46,10 @@ R301T 上電 500 ms 後，以 57600 bps、8N1、地址 FFFFFFFF 依序取像（0
 ```
 
 - 腳本使用專案內的 SDCC 編譯並連結 [src](src/) 內的 `main.c`、`func.c`、`indicator.c`、`power.c`、`tim.c`、[uart.c](src/uart.c) 和 [r301t.c](src/r301t.c)。[uart.h](src/uart.h) 提供 UART1 初始化、收發及關閉介面，R301T 封包和指紋流程由 `r301t.c` 處理。新版腳位定義在 [pinDefine.h](src/pinDefine.h)。
-- [indicator.h](src/indicator.h) 定義提示情境，燈色、頻率與節奏集中在 [indicator.c](src/indicator.c)。一般提示呼叫 `indicator_show()`，錄入進度及錯誤次數分別傳給 `indicator_enroll_accepted()` 和 `indicator_enroll_error()`。提示會占用 TIM4，請在 UART 收發完成後呼叫。
-- [tim.c](src/tim.c) 的 `tim4_init()` 在啟動時呼叫一次，依預設 2 MHz 主時鐘配置 1 ms 週期。`delay_ms()` 使用輪詢，結束後關閉 TIM4 及其時鐘。
+- [indicator.h](src/indicator.h) 定義提示情境，燈色、頻率與節奏集中在 [indicator.c](src/indicator.c)。一般提示呼叫 `indicator_show()`，錄入進度及錯誤次數分別傳給 `indicator_enroll_accepted()` 和 `indicator_enroll_error()`。提示會阻塞主程式，請在 UART 收發完成後呼叫。
+- [tim.c](src/tim.c) 的 TIM4 在開機與喚醒時啟動，完成電池檢查及提示後、進入 HALT 前關閉。2 MHz 主時鐘除以 128，固定計數 156 次（ARR = 155），每 9.984 ms 中斷一次，程式以 10 ms 累計。分頻誤差為 −0.16%，設定 1000 ms 實際為 998.4 ms。
+- `tim4_now()` 以 CNTR 補足週期內的毫秒。`tim4_elapsed(start)` 用 16 位元無號減法計算經過時間，限同一次喚醒內、間隔小於 65536 ms。計時函式須在開啟中斷的主程式中使用。UART 接收逾時與 `delay_ms()` 共用時間基準。
+- 新增指紋時每 10 ms 取樣 TOUCH，放開和按下各需連續三筆相同讀值（跨 20 ms）。ADC 上電後等 10 ms 再開始取樣。
 - `build.bat` 僅編譯，輸出 `build\main.hex`。
 
 ### 燒錄韌體

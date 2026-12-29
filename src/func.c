@@ -82,7 +82,7 @@ uint16_t battery_read_mv(void)
     sfr_CLK.PCKENR2.byte |= CLK_PCKENR2_ADC;
     adc->CR2.byte = 0x08; // Right aligned
     adc->CR1.byte = 1;    // Power on, 2 MHz / 2, single conversion
-    delay_ms(5);
+    delay_ms(10);
     adc->CSR.byte = 4;
     adc->CR1.byte = 1;
     for (i = ADC_SAMPLE_COUNT; i; --i) {

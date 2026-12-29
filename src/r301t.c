@@ -74,7 +74,7 @@ static fp_result_t exchange(const uint8_t *command, uint8_t size, uint8_t expect
 static fp_result_t identify(void)
 {
     fp_result_t result;
-    if (FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN) return FP_IMAGE_FAILED;
+    if (FP_TOUCH_RELEASE()) return FP_IMAGE_FAILED;
     result = exchange(get_image, sizeof(get_image), SHORT_ACK);
     if (result == FP_REJECTED) return FP_IMAGE_FAILED;
     if (result != FP_OK) return result;
@@ -115,7 +115,7 @@ static fp_result_t enroll_cmd(const uint8_t *cmd, uint8_t expected, uint8_t trie
 {
     fp_result_t result;
     do {
-        if (cmd == get_image && (FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN)) {
+        if (cmd == get_image && FP_TOUCH_RELEASE()) {
             result = FP_REJECTED;
             break;
         }
@@ -174,7 +174,7 @@ static uint8_t next_touch(void)
     for (;;) {
         delay_ms(10);
         if (tim4_elapsed(start) >= ADD_FINGER_TIMEOUT) return 0;
-        pressed = !(FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN);
+        pressed = FP_TOUCH_PRESS();
         if (pressed != released) {
             stable = 0;
         } else if (++stable == 3) {  // Three samples span two 10 ms intervals.

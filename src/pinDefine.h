@@ -30,6 +30,8 @@
 
 #define FP_TOUCH_PORT sfr_PORTD
 #define FP_TOUCH_PIN  GPIO_PIN_4
+#define FP_TOUCH_PRESS()   ((FP_TOUCH_PORT.IDR.byte & FP_TOUCH_PIN) == 0u)
+#define FP_TOUCH_RELEASE() (!FP_TOUCH_PRESS())
 
 #define FP_UART_TX_PORT sfr_PORTD
 #define FP_UART_TX_PIN  GPIO_PIN_5

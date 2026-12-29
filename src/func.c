@@ -68,9 +68,10 @@ static void unused_pins_init(void)
 
 }
 
-// Estimated calibration point from the voltage sweep, independent of the alert threshold.
-#define BATTERY_CAL_ADC 726u
-#define BATTERY_CAL_MV  3500UL
+// ADC reference follows VDD. Use 32-bit arithmetic for the sample sum times VREF.
+#define ADC_VREF_MV       5100UL
+#define ADC_MAX_CODE      1023u
+#define ADC_SAMPLE_COUNT  8u
 
 uint16_t battery_read_mv(void)
 {
@@ -84,7 +85,7 @@ uint16_t battery_read_mv(void)
     delay_ms(5);
     adc->CSR.byte = 4;
     adc->CR1.byte = 1;
-    for (i = 8; i; --i) {
+    for (i = ADC_SAMPLE_COUNT; i; --i) {
         // At 2 MHz, overlap the short wait with the 14 us conversion.
         for (volatile uint8_t wait = 0; wait < 4; ++wait)       __asm__("nop");     // wait a moment between get ADC
         while (!(adc->CSR.byte & 0x80)) {}
@@ -98,7 +99,7 @@ uint16_t battery_read_mv(void)
     }
     adc->CR1.byte = 0;
     sfr_CLK.PCKENR2.byte &= ~CLK_PCKENR2_ADC;
-    return (uint16_t)((sum * BATTERY_CAL_MV) / (8u * BATTERY_CAL_ADC));
+    return (uint16_t)((sum * ADC_VREF_MV) / (ADC_SAMPLE_COUNT * ADC_MAX_CODE));
 }
 
 void open_door(uint16_t duration_ms)

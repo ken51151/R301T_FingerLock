@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" font-family="Microsoft JhengHei, Noto Sans CJK TC, sans-serif" font-size="18" fill="#153248">
+  <title>黑色繼電器模組｜內部電路推測圖，未經實板追線確認</title>
+  <rect width="1000" height="520" fill="white"/>
+  <path fill="#153248" d="M0 0H1000V68H0Z"/>
+  <text x="28" y="44" fill="white" font-size="26" font-weight="bold">STM8　黑色三針繼電器模組</text>
+  <text x="970" y="43" text-anchor="end" fill="#ffdb97" font-size="21">內部電路為推測，未經實板追線確認</text>
+  <rect x="370" y="86" width="606" height="346" rx="12" stroke="#b45b0b" stroke-width="2" stroke-dasharray="8 6" fill="#fff9ee"/>
+  <g font-weight="bold" font-size="20">
+    <text x="28" y="119" fill="#00796c">洞洞板外部接線</text>
+    <text x="394" y="119" fill="#a64906">推測的模組內部電路</text>
+  </g>
+  <g stroke="#153248" stroke-width="2.6" fill="none" stroke-linejoin="round">
+    <path stroke="#bf3323" d="M164 156H813V205M640 156V177"/>
+    <path d="M640 177a11 11 0 0 1 0 22a11 11 0 0 1 0 22a11 11 0 0 1 0 22a11 11 0 0 1 0 22V299L590 330M640 278H813V239"/>
+    <path d="M795 205H831M813 205L796 239H830Z" fill="#153248"/>
+    <path d="M79 343H121m90 0H438m100 0H590M121 333H211V353H121ZM268 343V361M258 361H278V389H258ZM268 389V404M79 404H640V387L590 356"/>
+    <path d="M590 317V369" stroke-width="5"/>
+    <path d="M639 386L617 382L626 368Z" fill="#153248"/>
+    <rect x="438" y="322" width="100" height="42" rx="5" stroke="#ad5406" stroke-dasharray="5 4"/>
+  </g>
+  <g fill="#153248">
+    <circle cx="268" cy="343" r="5"/><circle cx="268" cy="404" r="5"/><circle cx="640" cy="278" r="5"/>
+    <circle cx="640" cy="156" r="5" fill="#bf3323"/>
+  </g>
+  <g stroke="#153248" stroke-width="3" fill="white">
+    <circle cx="370" cy="156" r="6" stroke="#bf3323"/><circle cx="370" cy="343" r="6"/><circle cx="370" cy="404" r="6"/>
+  </g>
+  <text x="28" y="162" fill="#bf3323">TP5410 +5 V</text>
+  <text x="28" y="349">PC3</text><text x="28" y="410">GND</text>
+  <text x="114" y="319">R3　330 Ω</text><text x="138" y="381">R4　47 kΩ</text>
+  <text x="28" y="221">PC3 推挽輸出</text><text x="28" y="250">高電位吸合，待機拉低</text>
+  <g font-weight="bold"><text x="385" y="145">+</text><text x="385" y="330">S</text><text x="385" y="392">−</text></g>
+  <text x="615" y="215" text-anchor="end">JQC-3FF-S-Z</text><text x="615" y="243" text-anchor="end">5 V 線圈</text>
+  <text x="843" y="197">K</text><text x="843" y="256">A</text><text x="851" y="229">M7 續流</text>
+  <text x="488" y="350" text-anchor="middle" fill="#a64906">接法？</text>
+  <text x="562" y="331">B</text><text x="654" y="307">C</text><text x="654" y="393">E</text>
+  <text x="690" y="339">J3　推測為 NPN</text><text x="690" y="367">可能是 S9013</text>
+  <path fill="#edf3f6" d="M24 450H976V503H24Z"/>
+  <text x="44" y="484">待確認　板上 151（150 Ω）及 ON LED 的接點未知，圖中省略。問號代表 S 到基極的路徑尚未確認。</text>
+</svg>
